@@ -1,0 +1,120 @@
+// The shapes come from Hikka's OpenAPI document of December 2026.
+import { expect, test } from "bun:test";
+import type { Context, Tracking } from "../../sdk/vendetta";
+import { text } from "./mapping";
+import { alphabetical } from "./pages";
+import comments from "../../comments/hikka/plugin";
+import plugin from "./plugin";
+import { relation } from "./series";
+import { counted } from "./texts";
+
+const entry = {
+  reference: "r", note: "good", status: "on_hold", chapters: 12, volumes: 2, rereads: 1, score: 7,
+  start_date: 1_700_000_000, end_date: null, created: 1_767_225_600, updated: 1_769_904_000,
+};
+const content = {
+  data_type: "manga", slug: "sousou-no-frieren-1", media_type: "manga", status: "paused", chapters: null, image: "https://x/y.jpg", score: 8.87, genres: [{ slug: "fantasy", name_en: "Fantasy", name_ua: "Фентезі", type: "genre" }],
+  title_en: "Frieren", title_original: "Sousou no Frieren", title_native: "葬送のフリーレン", title_ua: "Проводжальниця Фрірен",
+};
+const saved: Tracking = { status: "onHold", chapter: "12", volume: "2", score: 7 };
+
+function site(...answers: unknown[]) {
+  return reader({ language: "uk", titles: "uk" }, ...answers);
+}
+function reader(own: Record<string, string>, ...answers: unknown[]) {
+  const calls: any[] = [];
+  const json = async (url: string, options: any = {}) => {
+    calls.push({ url: url.replace("https://api.hikka.io", ""), method: options.method ?? "GET", body: options.body && JSON.parse(options.body) });
+    const answer = answers.length > 1 ? answers.shift() : answers[0];
+    if (answer instanceof Error) throw answer;
+    return answer;
+  };
+  return { calls, ctx: { locale: "en", settings: { matureContent: false, own }, http: { json, request: json } } as unknown as Context };
+}
+const failure = (status: number) => Object.assign(new Error(), { status });
+
+test("lists entries without novels, and remembers whose they are", async () => {
+  const { ctx, calls } = site(
+    { reference: "u", username: "some reader", avatar: "https://x/a.jpg" },
+    { pagination: { page: 1, pages: 2, total: 101 }, list: [{ ...entry, content }, { ...entry, content: { ...content, media_type: "light_novel" } }] },
+    { pagination: { page: 2, pages: 2, total: 101 }, list: [] },
+  );
+  const page = await plugin.library.list(null, ctx);
+  expect(page.cursor).toBe("2 some reader");
+  expect(page.entries).toHaveLength(1);
+  expect(page.entries[0]).toMatchObject({
+    item: { id: "sousou-no-frieren-1", title: "Проводжальниця Фрірен", kind: "Манґа", genres: ["Фентезі"], facets: { Type: "Манґа", Статус: "Призупинено" } },
+    tracking: saved, updatedAt: "2026-02-01T00:00:00.000Z", addedAt: "2026-01-01T00:00:00.000Z",
+  });
+  expect(page.entries[0]!.item.otherTitles).toEqual(["Frieren", "Sousou no Frieren", "葬送のフリーレン"]);
+  expect(await plugin.library.list(page.cursor!, ctx)).toEqual({ entries: [], cursor: null });
+  expect(calls.map((c) => c.url)).toEqual(["/user/me", "/read/manga/some%20reader/list?page=1&size=100", "/read/manga/some%20reader/list?page=2&size=100"]);
+});
+
+test("a missing entry is null, other failures are not", async () => {
+  expect(await plugin.library.get("1", site(failure(404)).ctx)).toBeNull();
+  expect(plugin.library.get("1", site(failure(500)).ctx)).rejects.toThrow();
+  expect(await plugin.library.get("1", site(entry).ctx)).toEqual(saved);
+});
+
+test("keeps everything that didn't change", async () => {
+  const kept = { note: "good", rereads: 1, start_date: 1_700_000_000, end_date: null, status: "on_hold", chapters: 12, volumes: 2, score: 7 };
+  const save = async (wanted: Tracking, current: Tracking | null, on: unknown = entry) => {
+    const { ctx, calls } = site(on, {});
+    await plugin.library.save("a", wanted, current, ctx);
+    expect(calls.map((c) => c.method)).toEqual(["GET", "PUT"]);
+    return calls[1].body;
+  };
+  // The next chapter doesn't say its volume. The one on Hikka stays.
+  expect(await save({ ...saved, chapter: "13.5", volume: null }, saved)).toEqual({ ...kept, chapters: 13 });
+  expect(await save({ ...saved, volume: null, score: 9 }, saved)).toEqual({ ...kept, volumes: 0, score: 9 });
+  expect(await save({ ...saved, chapter: "Extra", score: null }, saved)).toEqual({ ...kept, score: 0 });
+  expect(await save({ ...saved, chapter: null, status: "completed" }, saved)).toEqual({ ...kept, chapters: 0, status: "completed" });
+  expect(await save({ status: "planned", chapter: null, volume: null, score: null }, null, failure(404)))
+    .toEqual({ note: null, rereads: 0, start_date: null, end_date: null, status: "planned", chapters: 0, volumes: 0, score: 0 });
+});
+
+test("removing what is already gone is fine", async () => {
+  await plugin.library.remove("a", site(failure(404)).ctx);
+  expect(plugin.library.remove("a", site(failure(500)).ctx)).rejects.toThrow();
+});
+
+test("texts lose links and Hikka's own formatting, and keep spoilers hidden", () => {
+  expect(text("[Ґатс](https://hikka.io/characters/guts) іде.&#x20;\n\n:::spoiler\nHe dies.\n:::\n\nA :spoiler[secret]\\\nend\\:")).toBe("Ґатс іде. \n\n||He dies.||\n\nA ||secret||\nend:");
+  expect(text(":::spoiler\n![](https://x/y.png)\n:::\nrest")).toBe("rest");
+});
+
+test("relations are named from the side of the series", () => {
+  const list = [{ content_type: "manga", related_content_type: "manga", relation_type: "sequel", slug: "one", related_slug: "two" }];
+  expect([relation(list, "one", "two"), relation(list, "two", "one"), relation(list, "one", "three")]).toEqual(["sequel", "prequel", "universe"]);
+});
+
+test("shows everything in English for those who want that", async () => {
+  const listed = { pagination: { page: 1, pages: 1 }, list: [{ ...entry, content }] };
+  const items = async (own: Record<string, string>) => (await plugin.library.list("1 a", reader(own, listed).ctx)).entries[0]!.item;
+  expect(await items({ language: "en", titles: "en" })).toMatchObject({ title: "Frieren", kind: "Manga", genres: ["Fantasy"], facets: { Type: "Manga", Status: "Hiatus" } });
+  expect(await items({ language: "uk", titles: "original" })).toMatchObject({ title: "Sousou no Frieren", kind: "Манґа" });
+  listed.list[0]!.content = { ...content, title_ua: null as any, title_original: null as any };
+  expect((await items({ language: "uk", titles: "original" })).title).toBe("Frieren");
+});
+
+test("nouns follow their number", () => {
+  const { ctx } = site();
+  expect([1, 3, 5, 12, 21, 112, 2000].map((n) => counted(n, "series", ctx))).toEqual(["тайтл", "тайтли", "тайтлів", "тайтлів", "тайтл", "тайтлів", "тайтлів"]);
+});
+
+test("genres are in the order of the Ukrainian alphabet", () => {
+  expect(["Їжа", "Школа", "Історичне", "Жахи", "Ґ", "Драма", "Гонки"].sort(alphabetical)).toEqual(["Гонки", "Ґ", "Драма", "Жахи", "Історичне", "Їжа", "Школа"]);
+});
+
+test("reviews and comments have opinions, votes and answers", async () => {
+  const by = { username: "a", avatar: null };
+  const said = { text: "Добре", author: by, created: 1_767_225_600, hidden: false };
+  const context = (...answers: unknown[]) => ({ ...site(...answers).ctx, memo: (_: string, __: number, f: () => unknown) => f() }) as Context;
+  const list = [{ ...said, depth: 1, vote_score: 3 }, { ...said, depth: 2, vote_score: -2 }, { ...said, depth: 2, vote_score: 0, hidden: true }];
+  const found = await comments.comments("best/x", null, context({ pagination: { page: 1, pages: 2 }, list }));
+  expect(found.cursor).toBe("2");
+  expect(found.comments.map((c) => [c.depth, c.upvotes, c.downvotes])).toEqual([[0, 3, undefined], [1, undefined, 2]]);
+  const reviews = await plugin.section({ id: "home" }, "reviews", {}, null, context([{ ...said, vote_score: 1, total_replies: 4, review: { recommended: "maybe", score: 7 }, preview: { slug: "x" } }], content));
+  expect(reviews.component).toMatchObject({ layout: "cards", items: [{ opinion: "neutral", opinionText: "Має змішані враження", score: "7/10", upvotes: 1, replies: 4, series: { originalTitle: "Sousou no Frieren" } }] });
+});

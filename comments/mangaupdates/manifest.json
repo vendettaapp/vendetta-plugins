@@ -1,0 +1,17 @@
+{
+  "formatVersion": 1,
+  "id": "com.mangaupdates.comments",
+  "kind": "comments",
+  "name": "MangaUpdates",
+  "description": "What readers on MangaUpdates.com say about series. Unofficial.",
+  "version": "0.1.0",
+  "minAppVersion": "0.1.0",
+  "seriesOf": ["com.mangaupdates"],
+  "commentsOn": ["series"],
+  "sortsComments": true,
+  "hosts": ["api.mangaupdates.com"],
+  "rateLimits": [
+    { "host": "api.mangaupdates.com/v1/series/search", "requests": 1, "perSeconds": 2 },
+    { "host": "api.mangaupdates.com", "requests": 2, "perSeconds": 1 }
+  ]
+}

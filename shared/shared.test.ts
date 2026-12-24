@@ -1,0 +1,59 @@
+import { expect, test } from "bun:test";
+import type { Tracking } from "../sdk/vendetta";
+import { args, name, names } from "./graphql";
+import { changes, reversed, whole } from "./library";
+import { unlessMissing } from "./missing";
+import { scoreCounts, sum } from "./numbers";
+import { numeric, unhtml } from "./text";
+import { isoTime } from "./time";
+
+const saved: Tracking = { status: "reading", chapter: "12.5", volume: "2", score: 8 };
+
+test("only what changed is saved", () => {
+  const some = (wanted: Partial<Tracking>, current: Tracking | null = saved) => JSON.parse(JSON.stringify(changes({ ...saved, ...wanted }, current)));
+  expect(some({})).toEqual({});
+  expect(some({}, null)).toEqual({ status: "reading", chapter: 12.5, volume: 2, score: 8 });
+  expect(some({ status: "planned", chapter: null, volume: null, score: null }, null)).toEqual({ status: "planned" });
+  // The next chapter doesn't say its volume, unlike someone who clears it.
+  expect(some({ chapter: "13", volume: null })).toEqual({ chapter: 13 });
+  expect(some({ chapter: "13", volume: "3" })).toEqual({ chapter: 13, volume: 3 });
+  expect(some({ volume: null })).toEqual({ volume: null });
+  expect(some({ chapter: null, volume: null })).toEqual({ chapter: null, volume: null });
+  // Labels without a number
+  expect(some({ chapter: "Extra", volume: "Extra" })).toEqual({});
+  expect(some({ score: null })).toEqual({ score: null });
+  expect(some({ chapter: undefined, volume: undefined, score: undefined }, { ...saved, chapter: null, volume: null, score: null })).toEqual({});
+  expect([whole(undefined), whole(null), whole(12.5)]).toEqual([undefined, 0, 12]);
+});
+
+test("letters that are written as numbers", () => {
+  expect(unhtml("&#39;&#x27;&#X1F600;&amp;&#8217;")).toBe("''😀&’");
+  // None of these is a letter, nor a name of one.
+  const wrong = "&#0;&#x110000;&#99999999;&#xD800;&constructor;";
+  expect(unhtml(wrong)).toBe(wrong);
+  expect(numeric("&lt;&#60;")).toBe("&lt;<");
+});
+
+test("names in GraphQL are only names", () => {
+  expect(args({ a: name("SCORE_DESC"), b: 'x"){y', c: [1, 2], d: names(["A", "B){c"]), e: false, f: undefined })).toBe('a:SCORE_DESC,b:"x\\"){y",c:[1,2],d:[A],e:false');
+  expect([name(""), name("a b"), name("1a"), names(["{"]), names()]).toEqual([undefined, undefined, undefined, undefined, undefined]);
+});
+
+test("a table of statuses is read both ways", () => {
+  const theirs = reversed({ reading: "reading", plan_to_read: "planned", considering: "planned" });
+  expect(theirs).toEqual({ reading: "reading", planned: "plan_to_read" });
+});
+
+test("only what is missing is nothing", async () => {
+  const wrong = (status: number) => Promise.reject(Object.assign(new Error(`HTTP ${status}`), { status }));
+  expect(await unlessMissing(Promise.resolve(1))).toBe(1);
+  expect(await unlessMissing(wrong(404))).toBeNull();
+  await expect(unlessMissing(wrong(500))).rejects.toThrow("HTTP 500");
+});
+
+test("times and scores", () => {
+  expect([isoTime(1767225600), isoTime("2026-01-01T02:00:00+02:00"), isoTime(0), isoTime(null)]).toEqual(["2026-01-01T00:00:00.000Z", "2026-01-01T00:00:00.000Z", undefined, undefined]);
+  const counts = scoreCounts((score) => ({ 10: 3, 1: "2" } as Record<number, unknown>)[score]);
+  expect([counts.length, counts[0], counts[1], counts[9]]).toEqual([10, { label: "10", count: 3 }, { label: "9", count: 0 }, { label: "1", count: 2 }]);
+  expect(sum(counts.map((c) => c.count))).toBe(5);
+});

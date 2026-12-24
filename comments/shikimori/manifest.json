@@ -1,0 +1,16 @@
+{
+  "formatVersion": 1,
+  "id": "one.shikimori.comments",
+  "kind": "comments",
+  "name": "Shikimori",
+  "description": "What readers on Shikimori say about series, in Russian. Unofficial.",
+  "version": "0.1.0",
+  "minAppVersion": "0.1.0",
+  "seriesOf": ["one.shikimori"],
+  "commentsOn": ["series"],
+  "hosts": ["shikimori.io"],
+  "rateLimits": [
+    { "host": "shikimori.io", "requests": 1, "perSeconds": 1 },
+    { "host": "shikimori.io", "requests": 10, "perSeconds": 60 }
+  ]
+}

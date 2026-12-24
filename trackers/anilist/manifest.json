@@ -1,0 +1,52 @@
+{
+  "formatVersion": 1,
+  "id": "co.anilist",
+  "name": "AniList",
+  "description": "Track manga, manhwa and manhua with AniList.co. Unofficial.",
+  "version": "0.4.2",
+  "minAppVersion": "0.1.0",
+  "hosts": ["graphql.anilist.co"],
+  "rateLimits": [{ "host": "graphql.anilist.co", "requests": 28, "perSeconds": 60 }],
+  "auth": {
+    "type": "oauth2-implicit",
+    "clientId": "61290",
+    "redirectUri": "party.cleo.vendetta:/oauth/anilist",
+    "authorizeUrl": "https://anilist.co/api/v2/oauth/authorize",
+    "attachTo": ["https://graphql.anilist.co/?viewer"]
+  },
+  "tracking": {
+    "statuses": ["reading", "rereading", "completed", "onHold", "dropped", "planned"],
+    "score": { "min": 0.5, "max": 10, "step": 0.5 },
+    "volumes": true
+  },
+  "searchPlaceholder": "Search AniList",
+  "seriesAddresses": ["https://anilist.co/manga/{id}"],
+  "tabs": [{ "id": "home", "title": "Home", "icon": "home", "page": { "id": "home", "title": "AniList" } }],
+  "theme": {
+    "light": "light",
+    "dark": "dark",
+    "style": "banner",
+    "cornerRadius": 4,
+    "coverAspect": 0.7,
+    "variants": [
+      {
+        "id": "light", "name": "Light", "dark": false,
+        "colors": {
+          "background": "#edf1f5", "card": "#fafafa", "fill": "#dde6ee", "border": "#dde6ee",
+          "text": "#26343f", "mutedText": "#5c728a", "primary": "#0c65a6", "onPrimary": "#ffffff", "link": "#0c65a6",
+          "destructive": "#d50025", "positive": "#387e1a",
+          "rank1": "#d50025", "rank2": "#0c65a6", "rank3": "#387e1a", "star": "#b46a00"
+        }
+      },
+      {
+        "id": "dark", "name": "Dark", "dark": true,
+        "colors": {
+          "background": "#0b1622", "card": "#151f2e", "fill": "#1e2a38", "border": "#1e2a38",
+          "text": "#dde6ee", "mutedText": "#9fadbd", "primary": "#3db4f2", "onPrimary": "#0b1622", "link": "#3db4f2",
+          "destructive": "#e85d75", "positive": "#7bd555",
+          "rank1": "#a5011d", "rank2": "#0c65a6", "rank3": "#387e1a", "star": "#f7bf63"
+        }
+      }
+    ]
+  }
+}

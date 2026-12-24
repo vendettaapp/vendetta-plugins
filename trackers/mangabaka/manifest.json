@@ -1,0 +1,68 @@
+{
+  "formatVersion": 1,
+  "id": "org.mangabaka",
+  "name": "MangaBaka",
+  "description": "Track manga, manhwa and manhua with MangaBaka.org",
+  "version": "0.4.3",
+  "minAppVersion": "0.1.0",
+  "hosts": ["api.mangabaka.org"],
+  "rateLimits": [
+    { "host": "api.mangabaka.org/v2/series/search", "requests": 5, "perSeconds": 10 },
+    { "host": "api.mangabaka.org", "requests": 6, "perSeconds": 2 }
+  ],
+  "auth": {
+    "type": "oauth2-pkce",
+    "clientId": "gwZbSiLkvClYOWuukjJssdvDJBjVnDCQ",
+    "redirectUri": "party.cleo.vendetta:/oauth/mangabaka",
+    "authorizeUrl": "https://mangabaka.org/auth/oauth2/authorize",
+    "tokenUrl": "https://mangabaka.org/auth/oauth2/token",
+    "revokeUrl": "https://mangabaka.org/auth/oauth2/revoke",
+    "scopes": [
+      { "id": "openid", "name": "See your account ID" },
+      { "id": "profile", "name": "See your profile information" },
+      { "id": "library.read", "name": "See everything in your library" },
+      { "id": "library.write", "name": "Add, change and delete entries in your library" },
+      { "id": "offline_access", "name": "Stay connected without asking you to sign in again" }
+    ],
+    "attachTo": ["https://api.mangabaka.org/v1/my/", "https://api.mangabaka.org/v2/my/"]
+  },
+  "tracking": {
+    "statuses": ["reading", "rereading", "completed", "onHold", "dropped", "planned"],
+    "score": { "min": 5, "max": 100, "step": 5 },
+    "volumes": true
+  },
+  "searchPlaceholder": "Search MangaBaka",
+  "seriesAddresses": ["https://mangabaka.org/{number}"],
+  "tabs": [
+    { "id": "home", "title": "Home", "icon": "home", "page": { "id": "home", "title": "MangaBaka" } },
+    { "id": "browse", "title": "Browse", "icon": "compass", "page": { "id": "browse", "title": "Browse" } },
+    { "id": "releases", "title": "Releases", "icon": "calendar", "page": { "id": "releases", "title": "Releases" } }
+  ],
+  "theme": {
+    "light": "light",
+    "dark": "dark",
+    "style": "square",
+    "cornerRadius": 8,
+    "coverAspect": 0.6667,
+    "variants": [
+      {
+        "id": "light", "name": "Light", "dark": false,
+        "colors": {
+          "background": "#ffffff", "card": "#f4f4f5", "fill": "#e4e4e4", "border": "#d0d0d3",
+          "text": "#09090b", "mutedText": "#6e6d78", "primary": "#e30047", "onPrimary": "#fff6f6", "link": "#cc003c",
+          "destructive": "#ba2d1f", "positive": "#276d00",
+          "rank1": "#e30047", "rank2": "#f36801", "rank3": "#c98f00", "star": "#c98f00"
+        }
+      },
+      {
+        "id": "dark", "name": "Dark", "dark": true,
+        "colors": {
+          "background": "#0b0b0d", "card": "#171719", "fill": "#242426", "border": "#2b2b2e",
+          "text": "#d7d7d9", "mutedText": "#9797a1", "primary": "#cd004c", "onPrimary": "#f7ebeb", "link": "#f24e71",
+          "destructive": "#f69c90", "positive": "#4ad49b",
+          "rank1": "#cd004c", "rank2": "#d35a00", "rank3": "#a87600", "star": "#f7db4a"
+        }
+      }
+    ]
+  }
+}

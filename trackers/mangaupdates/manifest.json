@@ -1,0 +1,73 @@
+{
+  "formatVersion": 1,
+  "id": "com.mangaupdates",
+  "name": "MangaUpdates",
+  "description": "Track manga, manhwa and manhua with MangaUpdates.com. Unofficial.",
+  "version": "0.5.1",
+  "requires": ["com.mangaupdates.comments"],
+  "minAppVersion": "0.1.0",
+  "hosts": ["api.mangaupdates.com"],
+  "rateLimits": [
+    { "host": "api.mangaupdates.com/v1/series/search", "requests": 3, "perSeconds": 2 },
+    { "host": "api.mangaupdates.com/v1/releases/search", "requests": 1, "perSeconds": 2 },
+    { "host": "api.mangaupdates.com/v1/lists/series", "requests": 2, "perSeconds": 6 },
+    { "host": "api.mangaupdates.com", "requests": 5, "perSeconds": 1 }
+  ],
+  "auth": {
+    "type": "password",
+    "passwordFormat": "json",
+    "tokenUrl": "https://api.mangaupdates.com/v1/account/login",
+    "tokenAt": "context.session_token",
+    "pageUrl": "https://www.mangaupdates.com/",
+    "attachTo": [
+      "https://api.mangaupdates.com/v1/lists",
+      "https://api.mangaupdates.com/v1/account/profile",
+      "https://api.mangaupdates.com/v1/series/*/rating?"
+    ]
+  },
+  "tracking": {
+    "statuses": ["reading", "completed", "onHold", "dropped", "planned"],
+    "score": { "min": 1, "max": 10, "step": 0.5 },
+    "volumes": true
+  },
+  "searchPlaceholder": "Search MangaUpdates",
+  "seriesAddresses": ["https://www.mangaupdates.com/series/{id}"],
+  "tabs": [
+    { "id": "home", "title": "Home", "icon": "home", "page": { "id": "home", "title": "MangaUpdates" } },
+    { "id": "browse", "title": "Browse", "icon": "compass", "page": { "id": "browse", "title": "Browse" } },
+    { "id": "releases", "title": "Releases", "icon": "calendar", "page": { "id": "releases", "title": "Releases" } }
+  ],
+  "theme": {
+    "light": "light",
+    "dark": "dark",
+    "style": "index",
+    "cornerRadius": 2,
+    "coverAspect": 0.7,
+    "variants": [
+      {
+        "id": "light", "name": "Light", "dark": false,
+        "colors": {
+          "background": "#ffffff", "card": "#eef1f4", "fill": "#e1e6eb", "border": "#c9d1d9",
+          "text": "#1d2329", "mutedText": "#56626d", "primary": "#a85100", "onPrimary": "#ffffff",
+          "link": "#a04c00", "star": "#a04c00", "bar": "#3d5673", "onBar": "#ffffff",
+          "destructive": "#b3203a", "positive": "#1f7032", "rank1": "#a04c00", "rank2": "#3d5673",
+          "rank3": "#1f7032", "reading": "#3d5673", "planned": "#a85100", "completed": "#2f7d3b",
+          "onHold": "#8a6d00", "dropped": "#b3203a", "score1": "#c93f48", "score2": "#c07a2c",
+          "score3": "#858e22", "score4": "#5d9438", "score5": "#3f8d4a"
+        }
+      },
+      {
+        "id": "dark", "name": "Dark", "dark": true,
+        "colors": {
+          "background": "#1d1e21", "card": "#25292b", "fill": "#2e3335", "border": "#3a4147",
+          "text": "#e4e9ec", "mutedText": "#a3abb0", "primary": "#f08a1c", "onPrimary": "#1d1e21",
+          "link": "#f39a3c", "star": "#f39a3c", "bar": "#2b3643", "onBar": "#ffffff",
+          "destructive": "#ff7a90", "positive": "#6cc77a", "rank1": "#a85100", "rank2": "#3d5673",
+          "rank3": "#2c7a3a", "reading": "#7fa6cf", "planned": "#f39a3c", "completed": "#6cc77a",
+          "onHold": "#d8b84a", "dropped": "#ff7a90", "score1": "#d24a54", "score2": "#cf8a38",
+          "score3": "#adb73e", "score4": "#6fae44", "score5": "#3f9d4b"
+        }
+      }
+    ]
+  }
+}

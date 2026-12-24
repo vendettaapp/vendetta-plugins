@@ -1,0 +1,79 @@
+{
+  "formatVersion": 1,
+  "id": "one.shikimori",
+  "name": "Shikimori",
+  "description": "Track manga, manhwa and manhua with Shikimori, in Russian or English. Unofficial.",
+  "version": "0.5.0",
+  "requires": ["one.shikimori.comments"],
+  "minAppVersion": "0.1.0",
+  "hosts": ["shikimori.io"],
+  "rateLimits": [
+    { "host": "shikimori.io", "requests": 4, "perSeconds": 1 },
+    { "host": "shikimori.io", "requests": 80, "perSeconds": 60 }
+  ],
+  "auth": {
+    "type": "oauth2-pkce",
+    "clientId": "",
+    "redirectUri": "party.cleo.vendetta:/oauth/shikimori",
+    "authorizeUrl": "https://shikimori.io/oauth/authorize",
+    "tokenUrl": "https://shikimori.io/oauth/token",
+    "scopes": [{ "id": "user_rates", "name": "Change your lists of anime and manga" }],
+    "attachTo": ["https://shikimori.io/api/graphql?viewer", "https://shikimori.io/api/v2/user_rates"]
+  },
+  "tracking": {
+    "statuses": ["reading", "rereading", "completed", "onHold", "dropped", "planned"],
+    "score": { "min": 1, "max": 10, "step": 1 },
+    "volumes": true
+  },
+  "settings": [
+    {
+      "title": "Язык · Language",
+      "footer": "Описания, новости и комментарии есть только на русском. Descriptions, news and comments only exist in Russian.",
+      "rows": [
+        {
+          "id": "language", "title": "Язык · Language", "usual": "site",
+          "options": [{ "id": "site", "title": "Русский" }, { "id": "en", "title": "English" }]
+        },
+        {
+          "id": "titles", "title": "Названия · Titles", "usual": "site",
+          "options": [{ "id": "site", "title": "Русские" }, { "id": "english", "title": "English" }, { "id": "original", "title": "Оригинальные · Original" }]
+        }
+      ]
+    }
+  ],
+  "searchPlaceholder": "Поиск на Шикимори",
+  "seriesAddresses": [
+    "https://shikimori.io/mangas/{id}", "https://shikimori.one/mangas/{id}", "https://shikimori.me/mangas/{id}",
+    "https://shikimori.org/mangas/{id}", "https://shikimori.net/mangas/{id}", "https://shikimori.rip/mangas/{id}"
+  ],
+  "tabs": [{ "id": "home", "title": "Главная", "icon": "home", "page": { "id": "home", "title": "Шикимори" } }],
+  "theme": {
+    "light": "light",
+    "dark": "dark",
+    "style": "index",
+    "cornerRadius": 0,
+    "coverAspect": 0.7,
+    "variants": [
+      {
+        "id": "light", "name": "Light", "dark": false,
+        "colors": {
+          "background": "#ffffff", "card": "#e8ebef", "fill": "#dfe3e8", "border": "#d8dde4",
+          "text": "#1b2430", "mutedText": "#5a6572", "primary": "#445566", "onPrimary": "#ffffff", "link": "#176093",
+          "destructive": "#a81f17", "positive": "#1e5c20",
+          "bar": "#343434", "onBar": "#ffffff",
+          "rank1": "#155785", "rank2": "#1a6ea8", "rank3": "#4e5257", "star": "#1f6a9e", "news": "#a33706", "onHold": "#b26a00"
+        }
+      },
+      {
+        "id": "dark", "name": "Dark", "dark": true,
+        "colors": {
+          "background": "#16191d", "card": "#21262c", "fill": "#2c333b", "border": "#363e47",
+          "text": "#e3e7eb", "mutedText": "#a3acb6", "primary": "#6db3e3", "onPrimary": "#10202b", "link": "#6db3e3",
+          "destructive": "#ff7075", "positive": "#5cc96a",
+          "bar": "#0e1013", "onBar": "#ffffff",
+          "rank1": "#155785", "rank2": "#1d6ca3", "rank3": "#4e5257", "star": "#6db3e3", "news": "#ff9a5c", "onHold": "#f0b04f"
+        }
+      }
+    ]
+  }
+}

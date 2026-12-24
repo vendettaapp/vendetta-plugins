@@ -1,0 +1,17 @@
+name: 💡 Improve a tracker
+description: A section, filter or something else that a tracker's website has and the app doesn't
+labels: [enhancement]
+body:
+  - type: input
+    id: tracker
+    attributes:
+      label: Tracker
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What is missing or could be better?
+      description: Add a link or a screenshot of where the website has it.
+    validations:
+      required: true

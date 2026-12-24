@@ -1,0 +1,91 @@
+// The shapes come from MangaBaka's OpenAPI document of December 2026.
+import { expect, test } from "bun:test";
+import type { Context, SeriesForm, Tracking } from "../../sdk/vendetta";
+import plugin from "./plugin";
+
+const entry = {
+  id: 1, series_id: 1995, note: null, state: "paused", priority: 20, is_private: false, number_of_rereads: 0, progress_chapter: 12.5, progress_volume: 2,
+  rating: 73, start_date: null, finish_date: null, created_at: "2026-01-01T00:00:00Z", updated_at: "2026-02-01T00:00:00Z",
+};
+const series = {
+  id: 1995, state: "active", type: "manga", status: "releasing", content_rating: "safe", total_chapters: 147,
+  titles: [
+    { language: "ja", traits: ["native"], title: "葬送のフリーレン", is_primary: true },
+    { language: "ja-Latn", traits: [], title: "Sousou no Frieren", is_primary: true },
+    { language: "en", traits: [], title: "Frieren", is_primary: true },
+    { language: "de", traits: [], title: "Frieren – Nach dem Ende der Reise", is_primary: true },
+  ],
+  cover: { url_template: "https://x/w{width}/y.{format}" },
+};
+const saved: Tracking = { status: "onHold", chapter: "12.5", volume: "2", score: 73 };
+
+function site(answer: unknown, locale = "en-US") {
+  const calls: any[] = [];
+  const answers = async (url: string, options: any = {}) => {
+    calls.push({ url: url.replace("https://api.mangabaka.org", ""), ...options, body: options.body && JSON.parse(options.body) });
+    if (answer instanceof Error) throw answer;
+    return answer;
+  };
+  return { calls, ctx: { locale, settings: { matureContent: false }, http: { json: answers, request: answers } } as unknown as Context };
+}
+
+test("lists entries, with titles in the reader's language", async () => {
+  const { ctx, calls } = site({ data: [{ entry, lists: [], series }], pagination: { next: "x", page: 2 } }, "de-DE");
+  const page = await plugin.library.list("2", ctx);
+  expect(calls[0]).toMatchObject({ url: "/v2/my/library", query: { page: 2, type_not: "novel" } });
+  expect(page.cursor).toBe("3");
+  expect(page.entries[0]).toMatchObject({
+    item: { id: "1995", title: "Frieren – Nach dem Ende der Reise", cover: "https://x/w360/y.jpg", chapter: "147", facets: { Type: "Manga", Publication: "Ongoing" } },
+    tracking: saved,
+    addedAt: "2026-01-01T00:00:00Z",
+  });
+  expect(page.entries[0]!.item.otherTitles).toContain("Sousou no Frieren");
+});
+
+test("a missing entry is null, other failures are not", async () => {
+  const fail = (status: number) => site(Object.assign(new Error(), { status })).ctx;
+  expect(await plugin.library.get("1", fail(404))).toBeNull();
+  expect(plugin.library.get("1", fail(503))).rejects.toThrow();
+  expect(await plugin.library.get("1", site({ data: entry }).ctx)).toEqual(saved);
+  expect(await plugin.library.get("1", site({ data: { state: "considering", progress_chapter: 0, progress_volume: null, rating: null } }).ctx))
+    .toEqual({ status: "planned", chapter: null, volume: null, score: null });
+});
+
+test("sends only what changed", async () => {
+  const { ctx, calls } = site({});
+  const save = (wanted: Tracking, current: Tracking | null) => plugin.library.save("1995", wanted, current, ctx);
+  // The next chapter doesn't say its volume. The one on MangaBaka stays.
+  await save({ ...saved, chapter: "13", volume: null }, saved);
+  await save({ status: "planned", chapter: null, volume: null, score: null }, null);
+  await save({ ...saved, volume: null }, saved);
+  await save({ ...saved, chapter: "Extra", score: 90 }, saved);
+  await save({ ...saved, chapter: null, status: "completed" }, saved);
+  expect(calls.map((c) => [c.method, c.url, c.body])).toEqual([
+    ["PATCH", "/v1/my/library/1995", { progress_chapter: 13 }],
+    ["POST", "/v1/my/library/1995", { state: "plan_to_read" }],
+    ["PATCH", "/v1/my/library/1995", { progress_volume: null }],
+    ["PATCH", "/v1/my/library/1995", { rating: 90 }],
+    ["PATCH", "/v1/my/library/1995", { state: "completed", progress_chapter: null }],
+  ]);
+});
+
+test("shows a series that lacks a rating, and tags without their place", async () => {
+  const bare = { ...series, content_rating: null, tags: [{ name: "Elves", weight: "core" }], canonical_url: "https://mangabaka.org/1995" };
+  const http = { json: async (url: string) => (url.endsWith("/v2/series/1995") ? { data: bare } : { data: [] }) };
+  const form = await plugin.series("1995", { locale: "en", settings: { matureContent: false }, http } as unknown as Context) as SeriesForm;
+  expect(form.warning).toBeUndefined();
+  expect(form.tagGroups).toMatchObject([{ title: "Other", chips: [{ text: "Elves" }] }]);
+});
+
+test("volumes without a date are coming too", async () => {
+  const http = { json: async (url: string) => (url.endsWith("/works/upcoming") ? { data: [{ series_id: 1995, sequence_string: "15", release_date: null }], pagination: {} } : { data: [series] }) };
+  const { component } = await plugin.section({ id: "releases" }, "upcoming", {}, null, { locale: "en", settings: { matureContent: false }, http } as unknown as Context);
+  expect(component).toMatchObject({ items: [{ id: "1995", chapter: "Vol. 15", subtitle: "" }] });
+});
+
+test("removes entries and reads the account", async () => {
+  const { ctx, calls } = site({ data: { id: "u", nickname: null, preferred_username: "reader", picture: null } });
+  await plugin.library.remove("1995", ctx);
+  expect(calls[0]).toMatchObject({ method: "DELETE", url: "/v1/my/library/1995" });
+  expect(await plugin.account(ctx)).toEqual({ id: "u", name: "reader", avatar: undefined });
+});

@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "id": "io.hikka.comments",
+  "kind": "comments",
+  "name": "Hikka",
+  "description": "What readers on Hikka.io say about series, in Ukrainian. Unofficial.",
+  "version": "0.1.0",
+  "minAppVersion": "0.1.0",
+  "seriesOf": ["io.hikka"],
+  "commentsOn": ["series"],
+  "sortsComments": true,
+  "hosts": ["api.hikka.io"],
+  "rateLimits": [{ "host": "api.hikka.io", "requests": 4, "perSeconds": 5 }]
+}

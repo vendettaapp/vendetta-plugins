@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "id": "app.kitsu.comments",
+  "kind": "comments",
+  "name": "Kitsu",
+  "description": "Reactions to series from readers on Kitsu.app. Unofficial.",
+  "version": "0.1.0",
+  "minAppVersion": "0.1.0",
+  "seriesOf": ["app.kitsu"],
+  "commentsOn": ["series"],
+  "sortsComments": true,
+  "hosts": ["kitsu.app"],
+  "rateLimits": [{ "host": "kitsu.app", "requests": 4, "perSeconds": 5 }]
+}

@@ -1,0 +1,77 @@
+{
+  "formatVersion": 1,
+  "id": "io.hikka",
+  "name": "Hikka",
+  "description": "Track manga, manhwa and manhua with Hikka.io, the Ukrainian encyclopedia. Unofficial.",
+  "version": "0.6.0",
+  "requires": ["io.hikka.comments"],
+  "minAppVersion": "0.1.0",
+  "hosts": ["api.hikka.io"],
+  "rateLimits": [{ "host": "api.hikka.io", "requests": 10, "perSeconds": 5 }],
+  "auth": {
+    "type": "reference",
+    "clientId": "7b669573-0062-4be8-94cf-54bda3952088",
+    "clientSecret": "YgRWKDwRVr1XcGLU26zTkVl7mQjmgNQmcpD0nm1Q8AheYMmH86qwOi8d1JtG-z3EVoWCE2e03GY7YY4IDCRtjE-XFjxXlzgow4Tm2zsKkOp8Wa9AhvXp4O5yKOXeb8Pp",
+    "redirectUri": "party.cleo.vendetta:/oauth/hikka",
+    "authorizeUrl": "https://hikka.io/oauth",
+    "tokenUrl": "https://api.hikka.io/auth/token",
+    "tokenHeader": "auth",
+    "scopes": [
+      { "id": "read:user-details", "name": "See your profile" },
+      { "id": "read:readlist", "name": "See your reading list" },
+      { "id": "update:readlist", "name": "Change your reading list" }
+    ],
+    "attachTo": ["https://api.hikka.io/user/me", "https://api.hikka.io/read/manga/"]
+  },
+  "tracking": {
+    "statuses": ["reading", "completed", "onHold", "dropped", "planned"],
+    "score": { "min": 1, "max": 10, "step": 1 },
+    "volumes": true
+  },
+  "searchPlaceholder": "Пошук на Hikka",
+  "seriesAddresses": ["https://hikka.io/manga/{id}"],
+  "settings": [
+    {
+      "title": "Мова · Language",
+      "footer": "Titles that Hikka doesn't have in the chosen language are shown in another one.",
+      "rows": [
+        {
+          "id": "language", "title": "Language", "usual": "uk",
+          "options": [{ "id": "uk", "title": "Українська" }, { "id": "en", "title": "English" }]
+        },
+        {
+          "id": "titles", "title": "Titles", "usual": "uk",
+          "options": [{ "id": "uk", "title": "Українська" }, { "id": "en", "title": "English" }, { "id": "original", "title": "Original" }]
+        }
+      ]
+    }
+  ],
+  "tabs": [{ "id": "home", "title": "Головна", "icon": "home", "page": { "id": "home", "title": "Hikka" } }],
+  "theme": {
+    "light": "light",
+    "dark": "dark",
+    "style": "outline",
+    "cornerRadius": 10,
+    "coverAspect": 0.7,
+    "variants": [
+      {
+        "id": "light", "name": "Light", "dark": false,
+        "colors": {
+          "background": "#ffffff", "card": "#f5f5f7", "fill": "#ececef", "border": "#dfdfe3",
+          "text": "#09090b", "mutedText": "#62626b", "primary": "#a3287e", "onPrimary": "#ffffff", "link": "#a3287e",
+          "destructive": "#b01e1f", "positive": "#166632",
+          "rank1": "#a3287e", "rank2": "#1f6fc4", "rank3": "#166632", "star": "#8f6206"
+        }
+      },
+      {
+        "id": "dark", "name": "Dark", "dark": true,
+        "colors": {
+          "background": "#000000", "card": "#0f0f12", "fill": "#27272b", "border": "#27272b",
+          "text": "#fafafa", "mutedText": "#a1a1aa", "primary": "#ef71c3", "onPrimary": "#1a0512", "link": "#ef71c3",
+          "destructive": "#ff9ea1", "positive": "#58f2a6",
+          "rank1": "#a3287e", "rank2": "#1f6fc4", "rank3": "#1c7a3c", "star": "#f4cf57"
+        }
+      }
+    ]
+  }
+}

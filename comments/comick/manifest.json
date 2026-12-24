@@ -1,0 +1,13 @@
+{
+  "formatVersion": 1,
+  "id": "dev.comick.comments",
+  "kind": "comments",
+  "name": "Comick",
+  "description": "What readers on Comick.dev say about series and chapters",
+  "version": "0.2.0",
+  "minAppVersion": "0.1.0",
+  "sortsComments": true,
+  "seriesOf": ["dev.comick"],
+  "hosts": ["api.comick.dev"],
+  "rateLimits": [{ "host": "api.comick.dev", "requests": 40, "perSeconds": 60 }]
+}

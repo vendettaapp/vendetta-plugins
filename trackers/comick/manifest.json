@@ -1,0 +1,100 @@
+{
+  "formatVersion": 1,
+  "id": "dev.comick",
+  "name": "Comick",
+  "description": "Track manga, manhwa and manhua with Comick.dev",
+  "version": "0.16.0",
+  "requires": ["dev.comick.comments"],
+  "minAppVersion": "0.1.0",
+  "hosts": ["api.comick.dev"],
+  "rateLimits": [
+    { "host": "api.comick.dev", "requests": 150, "perSeconds": 60 },
+    { "host": "api.comick.dev/integrations/", "requests": 55, "perSeconds": 60 }
+  ],
+  "auth": {
+    "type": "oauth2-pkce",
+    "clientId": "LjogRlqCCBiaYuvyjINyKqnagyHHPimM",
+    "redirectUri": "party.cleo.vendetta:/oauth/comick",
+    "authorizeUrl": "https://comick.dev/api/auth/oauth2/authorize",
+    "tokenUrl": "https://comick.dev/api/auth/oauth2/token",
+    "revokeUrl": "https://comick.dev/api/auth/oauth2/revoke",
+    "scopes": [
+      { "id": "library:read", "name": "Read your library" },
+      { "id": "library:write", "name": "Update your library" },
+      { "id": "offline_access", "name": "Stay connected" }
+    ],
+    "extraParams": { "resource": "https://api.comick.dev/integrations/v1" },
+    "attachTo": ["https://api.comick.dev/integrations/v1/"]
+  },
+  "tracking": {
+    "statuses": ["reading", "completed", "onHold", "dropped", "planned"],
+    "score": { "min": 1, "max": 10, "step": 1 },
+    "volumes": true
+  },
+  "settings": [
+    {
+      "title": "Types",
+      "footer": "For the lists on Home and Updates, like Preferences on the website. Those can't be read by apps, so set them here as well.",
+      "rows": [
+        { "id": "manga", "title": "Manga", "usual": true },
+        { "id": "manhwa", "title": "Manhwa", "usual": true },
+        { "id": "manhua", "title": "Manhua", "usual": true },
+        { "id": "others", "title": "Others", "usual": true }
+      ]
+    },
+    {
+      "title": "Demographics",
+      "footer": "Many series don't state one. For the same lists as the types.",
+      "rows": [
+        { "id": "shounen", "title": "Shounen", "usual": true },
+        { "id": "shoujo", "title": "Shoujo", "usual": true },
+        { "id": "seinen", "title": "Seinen", "usual": true },
+        { "id": "josei", "title": "Josei", "usual": true },
+        { "id": "unstated", "title": "Not Stated", "usual": true }
+      ]
+    }
+  ],
+  "searchPlaceholder": "Search Comick",
+  "seriesAddresses": ["https://comick.dev/comic/{id}"],
+  "tabs": [
+    { "id": "home", "title": "Home", "icon": "home", "page": { "id": "home", "title": "Comick" } },
+    { "id": "updates", "title": "Updates", "icon": "clock", "page": { "id": "updates", "title": "Updates" }, "optional": true },
+    { "id": "forum", "title": "Forum", "icon": "chat", "page": { "id": "forum", "title": "Forum" }, "optional": true }
+  ],
+  "theme": {
+    "light": "light",
+    "dark": "gray",
+    "style": "round",
+    "cornerRadius": 8,
+    "coverAspect": 0.75,
+    "variants": [
+      {
+        "id": "light", "name": "Light", "dark": false,
+        "colors": {
+          "background": "#ffffff", "card": "#f9fafb", "fill": "#f3f4f6", "border": "#e5e7eb",
+          "text": "#111827", "mutedText": "#6b7280", "primary": "#2563eb", "onPrimary": "#ffffff", "link": "#1d4ed8",
+          "destructive": "#dc2626", "positive": "#15803d",
+          "rank1": "#fb2c36", "rank2": "#fe6e00", "rank3": "#edb200", "hot": "#fb2c36", "new": "#00c758", "star": "#d97706"
+        }
+      },
+      {
+        "id": "gray", "name": "Gray", "dark": true,
+        "colors": {
+          "background": "#1f2937", "card": "#111827", "fill": "#374151", "border": "#374151",
+          "text": "#d1d5db", "mutedText": "#9ca3af", "primary": "#2563eb", "onPrimary": "#ffffff", "link": "#60a5fa",
+          "destructive": "#f87171", "positive": "#4ade80",
+          "rank1": "#fb2c36", "rank2": "#fe6e00", "rank3": "#edb200", "hot": "#fb2c36", "new": "#00c758", "star": "#fbbf24"
+        }
+      },
+      {
+        "id": "black", "name": "Black", "dark": true,
+        "colors": {
+          "background": "#1c1c1c", "card": "#171717", "fill": "#262626", "border": "#ffffff1a",
+          "text": "#fafafa", "mutedText": "#a1a1a1", "primary": "#155dfc", "onPrimary": "#ffffff", "link": "#60a5fa",
+          "destructive": "#ff6568", "positive": "#4ade80",
+          "rank1": "#fb2c36", "rank2": "#fe6e00", "rank3": "#edb200", "hot": "#fb2c36", "new": "#00c758", "star": "#fbbf24"
+        }
+      }
+    ]
+  }
+}

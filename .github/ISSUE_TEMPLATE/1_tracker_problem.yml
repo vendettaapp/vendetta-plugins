@@ -1,0 +1,69 @@
+name: 🐞 A tracker doesn't work right
+description: Missing or wrong data, signing in, saving to your list, comments
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        If it's the same on **every tracker**, report it at [vendetta](https://github.com/vendettaapp/vendetta/issues/new/choose) instead. You can write in any language.
+  - type: dropdown
+    id: tracker
+    attributes:
+      label: Tracker
+      options: [Comick, MangaBaka, AniList, Kitsu, MangaUpdates, Hikka, Bangumi, Shikimori, One that isn't from here]
+    validations:
+      required: true
+  - type: dropdown
+    id: part
+    attributes:
+      label: What is it about?
+      options:
+        - A page or section
+        - A series
+        - Search and filters
+        - Signing in
+        - Library and saving progress
+        - Comments
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to get there
+      description: Step by step. If it's about a series, add its page on the tracker's website.
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happens, and what should happen instead
+      description: Copy the error if the app shows one. Check first that no name, account or private title is on a screenshot.
+    validations:
+      required: true
+  - type: dropdown
+    id: website
+    attributes:
+      label: Is it right on the tracker's website?
+      options: ["Yes", "No, it's wrong there too", I don't know]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versions
+      description: The tracker's stands at the bottom of its page in Settings, Vendetta's in Settings › About.
+      placeholder: AniList 0.4.0, Vendetta 0.1.0, iPhone
+    validations:
+      required: true
+  - type: checkboxes
+    id: read
+    attributes:
+      label: Before you send it
+      options:
+        - label: I looked through the open and closed issues, and this one isn't there yet.
+          required: true
+        - label: No passwords or tokens are in here.
+          required: true
+        - label: This isn't about reading sources. There are none here.
+          required: true

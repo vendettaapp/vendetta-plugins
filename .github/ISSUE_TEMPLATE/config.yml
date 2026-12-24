@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 📱 Problem with the app itself
+    url: https://github.com/vendettaapp/vendetta/issues/new/choose
+    about: The same on every tracker, the reader, themes, downloads and the rest
+  - name: 🧩 Make a plugin yourself
+    url: https://github.com/vendettaapp/vendetta-plugins/blob/main/docs/GUIDE.md
+    about: The guide, with everything a plugin can do

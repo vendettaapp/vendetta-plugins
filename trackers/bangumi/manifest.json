@@ -1,0 +1,69 @@
+{
+  "formatVersion": 1,
+  "id": "tv.bangumi",
+  "name": "Bangumi",
+  "description": "Track manga, manhwa and manhua with Bangumi 番组计划, in Chinese or English. Unofficial.",
+  "version": "0.4.2",
+  "minAppVersion": "0.1.0",
+  "hosts": ["api.bgm.tv"],
+  "rateLimits": [{ "host": "api.bgm.tv", "requests": 4, "perSeconds": 1 }],
+  "auth": {
+    "type": "token",
+    "pageUrl": "https://next.bgm.tv/demo/access-token",
+    "attachTo": [
+      "https://api.bgm.tv/v0/me", "https://api.bgm.tv/v0/users/", "https://api.bgm.tv/v0/search/subjects?viewer", "https://api.bgm.tv/v0/subjects/*?viewer",
+      "https://api.bgm.tv/v0/subjects/*/persons?viewer", "https://api.bgm.tv/v0/subjects/*/characters?viewer", "https://api.bgm.tv/v0/subjects/*/subjects?viewer"
+    ]
+  },
+  "tracking": {
+    "statuses": ["reading", "completed", "onHold", "dropped", "planned"],
+    "score": { "min": 1, "max": 10, "step": 1 },
+    "volumes": true
+  },
+  "settings": [
+    {
+      "title": "语言 · Language",
+      "footer": "简介只有中文或日文。没有英文名时显示罗马字或原名。Summaries only exist in Chinese or Japanese. Series without an English title show their romanised or original one.",
+      "rows": [
+        {
+          "id": "language", "title": "语言 · Language", "usual": "site",
+          "options": [{ "id": "site", "title": "简体中文" }, { "id": "en", "title": "English" }]
+        },
+        {
+          "id": "titles", "title": "标题 · Titles", "usual": "site",
+          "options": [{ "id": "site", "title": "中文" }, { "id": "english", "title": "English" }, { "id": "original", "title": "原名 · Original" }]
+        }
+      ]
+    }
+  ],
+  "searchPlaceholder": "搜索 Bangumi",
+  "seriesAddresses": ["https://bangumi.tv/subject/{id}", "https://bgm.tv/subject/{id}", "https://chii.in/subject/{id}"],
+  "tabs": [{ "id": "home", "title": "首页", "icon": "home", "page": { "id": "home", "title": "Bangumi 番组计划" } }],
+  "theme": {
+    "light": "light",
+    "dark": "dark",
+    "style": "round",
+    "cornerRadius": 8,
+    "coverAspect": 0.7,
+    "variants": [
+      {
+        "id": "light", "name": "Light", "dark": false,
+        "colors": {
+          "background": "#ffffff", "card": "#f9f9f9", "fill": "#f0f0f0", "border": "#e8e8e8",
+          "text": "#333333", "mutedText": "#666666", "primary": "#bf3958", "onPrimary": "#ffffff", "link": "#00708f",
+          "destructive": "#b3261e", "positive": "#26682f",
+          "rank1": "#bf3958", "rank2": "#00708f", "rank3": "#666666", "star": "#a85400"
+        }
+      },
+      {
+        "id": "dark", "name": "Dark", "dark": true,
+        "colors": {
+          "background": "#2d2e2f", "card": "#383a3b", "fill": "#454748", "border": "#505253",
+          "text": "#eeeeee", "mutedText": "#b8b8b8", "primary": "#f3a0a7", "onPrimary": "#2d2e2f", "link": "#70c0ff",
+          "destructive": "#ffa8a1", "positive": "#7ccf85",
+          "rank1": "#b23a55", "rank2": "#00708f", "rank3": "#5f6061", "star": "#ffa63d"
+        }
+      }
+    ]
+  }
+}
