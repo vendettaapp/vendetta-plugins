@@ -3,7 +3,7 @@
   "id": "com.mangaupdates",
   "name": "MangaUpdates",
   "description": "Track manga, manhwa and manhua with MangaUpdates.com. Unofficial.",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "requires": ["com.mangaupdates.comments"],
   "minAppVersion": "0.1.0",
   "hosts": ["api.mangaupdates.com"],

@@ -3,7 +3,7 @@
   "id": "tv.bangumi",
   "name": "Bangumi",
   "description": "Track manga, manhwa and manhua with Bangumi 番组计划, in Chinese or English. Unofficial.",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "minAppVersion": "0.1.0",
   "hosts": ["api.bgm.tv"],
   "rateLimits": [{ "host": "api.bgm.tv", "requests": 4, "perSeconds": 1 }],

@@ -102,6 +102,8 @@ export interface RequestOptions {
   body?: string;
   /** Keep a successful GET on the device for this long. */
   cacheSeconds?: number;
+  /** For one of many, such as a lookup for every row of a list: they leave a third of your `rateLimits` to whatever is opened meanwhile. */
+  canWait?: boolean;
 }
 
 // ---- Tracking ----
@@ -318,7 +320,8 @@ export interface Upload {
   number?: string;
   volume?: string;
   title?: string;
-  groups?: string[];
+  /** With a `page`, the app offers what else is from them. */
+  groups?: (string | ReleaseGroup)[];
   /** From the publisher rather than from fans. */
   official?: boolean;
   /** ISO 8601 in UTC, as `Date.toISOString()` writes it. */
@@ -326,6 +329,9 @@ export interface Upload {
   url?: string;
   stats?: Stat[];
 }
+
+/** Whoever made a release. */
+export interface ReleaseGroup { name: string; page?: PageRef }
 
 // ---- Components ----
 
@@ -417,6 +423,8 @@ export interface SeriesItem {
   by?: Chip[];
   /** ISO 8601 */
   updatedAt?: string;
+  /** For adults only. Readers can have its cover blurred in lists. */
+  mature?: boolean;
   /** Such as "Manhwa". Styles with facts on covers show this, `status` and `score`. */
   kind?: string;
   status?: Publication;
@@ -487,6 +495,8 @@ export interface Collection {
   note?: string;
   /** Addresses of a few covers: 3, or 5 to 7 for `tiles`. */
   covers?: string[];
+  /** Whether one of them is of a series for adults only. */
+  mature?: boolean;
   /** Who made it and what they say. Only `list` shows them. */
   author?: string;
   avatar?: string;
@@ -517,6 +527,8 @@ export interface Link {
   source?: string;
   /** ISO 8601 */
   createdAt?: string;
+  /** The image is of something for adults only. Readers can have it blurred. */
+  mature?: boolean;
   action: Action;
 }
 export interface LinkGroup { title?: string; links: Link[] }

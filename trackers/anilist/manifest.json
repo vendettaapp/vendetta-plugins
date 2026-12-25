@@ -3,7 +3,7 @@
   "id": "co.anilist",
   "name": "AniList",
   "description": "Track manga, manhwa and manhua with AniList.co. Unofficial.",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "minAppVersion": "0.1.0",
   "hosts": ["graphql.anilist.co"],
   "rateLimits": [{ "host": "graphql.anilist.co", "requests": 28, "perSeconds": 60 }],

@@ -5,7 +5,7 @@ import { optional } from "../../shared/missing";
 import { compact } from "../../shared/numbers";
 import { unique } from "../../shared/text";
 import { DAY, HOUR, date, isoDay } from "../../shared/time";
-import { ALL_TYPES, COUNTRIES, DEMOGRAPHICS, TYPES, allowed, batch, days, find, get, ratings, thousands, typeChips } from "./api";
+import { ALL_TYPES, COUNTRIES, DEMOGRAPHICS, TYPES, allowed, batch, days, find, get, isMature, ratings, thousands, typeChips } from "./api";
 import { climbed, image, item, stackItem, typePage } from "./mapping";
 import { tagList } from "./search";
 import { covers, volumes } from "./series";
@@ -197,7 +197,7 @@ export async function section(ref: V.PageRef, id: string, selected: Record<strin
           title: TYPES[type]!,
           subtitle: `From ${COUNTRIES[type]}`,
           note: `${thousands(found.pagination.count)} series`,
-          covers: unique<string>(found.data.filter(allowed(ctx)).slice(0, 7).map((s: any) => image(s.cover, 240))),
+          covers: unique<string>(found.data.filter(allowed(ctx)).filter((s: any) => !isMature(s)).slice(0, 7).map((s: any) => image(s.cover, 240))),
           action: typePage(type),
         };
       }));

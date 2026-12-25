@@ -1,6 +1,6 @@
 import type * as V from "../../sdk/vendetta";
 import { plain, unique } from "../../shared/text";
-import { DEMOGRAPHICS, STATUSES, TYPES } from "./api";
+import { DEMOGRAPHICS, STATUSES, TYPES, isMature } from "./api";
 
 /** The site offers 120, 180, 240, 280, 360, 480, 560, 720 and 960. */
 export const image = (cover: any, width = 360): string | undefined => cover?.url_template?.replace("{width}", String(width)).replace("{format}", "jpg");
@@ -24,7 +24,7 @@ export const year = (day?: string | null) => day?.slice(0, 4);
 
 export const item = (s: any, ctx: V.Context, extra: Partial<V.SeriesItem> = {}): V.SeriesItem => ({
   id: String(s.id), title: title(s, ctx), cover: image(s.cover), subtitle: kind(s), genres: genres(s), kind: TYPES[s.type],
-  status: s.status in STATUSES ? s.status : undefined, score: s.rating ? String(Math.round(s.rating)) : undefined, ...extra,
+  status: s.status in STATUSES ? s.status : undefined, score: s.rating ? String(Math.round(s.rating)) : undefined, mature: isMature(s), ...extra,
 });
 /** How many places it went up in a week. */
 export function climbed(s: any, within: "global" | "type"): number | undefined {

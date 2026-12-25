@@ -2,10 +2,8 @@ import type * as V from "../../sdk/vendetta";
 import { API } from "../../shared/comick";
 import { chosen, option } from "../../shared/filters";
 import { DAY, thisYear } from "../../shared/time";
-import { STATUSES, mature, ratings } from "./api";
+import { MATURE_GENRES, STATUSES, mature, ratings } from "./api";
 import { detailedItem, genreList, learnGenres } from "./mapping";
-
-const MATURE_GENRES = ["adult", "erotica", "hentai", "mature", "smut"];
 
 export async function filters(ctx: V.Context): Promise<V.Filter[]> {
   const [genres, tags] = await Promise.all([

@@ -31,7 +31,7 @@ export function originalTitle(m: Item): string | undefined {
 }
 
 export const item = (m: Item, extra: Partial<V.SeriesItem> = {}): V.SeriesItem => ({
-  id: m.id, title: title(m), originalTitle: originalTitle(m), cover: image(m.posterImage), subtitle: kind(m), genres: genres(m), kind: TYPES[m.subtype], status: PUBLICATION[m.status], score: score(m), ...extra,
+  id: m.id, title: title(m), originalTitle: originalTitle(m), cover: image(m.posterImage), subtitle: kind(m), genres: genres(m), kind: TYPES[m.subtype], status: PUBLICATION[m.status], score: score(m), mature: m.ageRating === "R18", ...extra,
 });
 export function detailedItem(m: Item): V.SeriesItem {
   const stats: V.Stat[] = [];

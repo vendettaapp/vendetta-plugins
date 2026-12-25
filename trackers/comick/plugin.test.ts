@@ -52,11 +52,11 @@ test("sends only what changed, so an imported decimal score survives", async () 
 test("lists chapter uploads with their groups", async () => {
   const chapter = {
     hid: "5N_wGCXG", chap: "200.5", title: "", vol: null, lang: "en", created_at: "2024-07-13T07:26:03+02:00", up_count: 2094,
-    group_name: ["somescans"], md_chapters_groups: [{ md_groups: { title: "Some Scans", official: false } }],
+    group_name: ["somescans"], md_chapters_groups: [{ md_groups: { title: "Some Scans", slug: "some-scans", official: false } }],
   };
   const { ctx } = site({ checkVol2Chap1: false, chapters: [chapter, { ...chapter, chap: null, vol: "3", md_chapters_groups: [], group_name: ["Official"], up_count: 0 }] });
   const { uploads } = await plugin.chapters("aB3dE5gH", "en", ctx);
-  expect(uploads[0]).toMatchObject({ number: "200.5", groups: ["Some Scans"], official: false, releasedAt: "2024-07-13T05:26:03.000Z", stats: [{ value: "2.1k" }] });
+  expect(uploads[0]).toMatchObject({ number: "200.5", groups: [{ name: "Some Scans", page: { id: "group", title: "Some Scans", params: { slug: "some-scans" } } }], official: false, releasedAt: "2024-07-13T05:26:03.000Z", stats: [{ value: "2.1k" }] });
   expect(uploads[0]!.title).toBeUndefined();
   expect(uploads[1]).toMatchObject({ volume: "3", groups: ["Official"], official: true, stats: [] });
 });
@@ -122,4 +122,61 @@ test("lists leave out what is mature or for someone else", async () => {
   expect(await shown({ shounen: false, seinen: false, josei: false })).toEqual([["shoujo", "unstated"], 2]);
   expect(await shown({ shounen: false })).toEqual([["shoujo", "seinen", "unstated"], undefined]);
   expect(await shown({ shounen: false }, false, "1")).toEqual([["shounen"], 1]);
+});
+
+test("shows what a group released", async () => {
+  const upload = (slug: string, chap: string | null, lang = "en") => ({ chap, vol: chap ? null : "2", hid: `${slug}${chap}`, lang, created_at: "2026-12-24T22:13:28.679Z", md_comics: { slug } });
+  const pages = [
+    [upload("a", "9 - 10"), upload("a", "8"), upload("a", "7.5"), upload("b", "1"), upload("a", "7", "es"), upload("mature", "1"), upload("gone", "1")],
+    [upload("b", null)],
+  ];
+  const comics = [["b", "jp", 5], ["a", "kr", 9], ["mature", "kr", 7], ["gone", "kr", 1]].map(([slug, country, user_follow_count]) => ({ slug, country, user_follow_count }));
+  const json = async (url: string, { query }: any = {}) => {
+    if (url.includes("/genre")) return [];
+    if (url.endsWith("/rating")) throw new Error("not today");
+    const slug = url.split("/").at(-2)!;
+    if (slug === "gone") throw Object.assign(new Error(), { status: 404 });
+    if (url.includes("/v1.0/comic/")) return { comic: { hid: `id-${slug}`, slug, title: slug, country: slug === "b" ? "jp" : "kr", content_rating: "safe", md_comic_md_genres: [{ md_genres: slug === "mature" ? { name: "Mature", slug: "mature" } : { name: "Drama", slug: "drama" } }] } };
+    return { comics, chapters: pages[query.page - 1], total: 8, limit: 6, group: { title: "G", chapter_count: 8, follow_count: 1200 } };
+  };
+  const list = async (selected: Record<string, string>, matureContent = false) => {
+    const ctx = { locale: "en", settings: { matureContent, own: {} }, memo: (_: string, __: number, f: () => unknown) => f(), http: { json } } as unknown as Context;
+    const ref = { id: "group", params: { slug: "g" } };
+    const first = await plugin.section(ref, "groupReleases", selected, null, ctx) as any;
+    const numbers = (await plugin.section(ref, "groupNumbers", {}, null, ctx) as any).component.items.map((i: any) => i.value);
+    expect(numbers).toEqual(["4", "8", "1.2k"]);
+    expect(first.cursor).toBeNull();
+    return first.component.items.map((i: any) => [i.id, i.chapter, i.subtitle, i.mature]);
+  };
+  const [a, b, spanish, second] = [["id-a", "Ch. 7.5–10", "Manhwa", false], ["id-b", "Ch. 1", "Manga", false], ["id-a", "Ch. 7", "Manhwa · Spanish", false], ["id-b", "Vol. 2", "Manga", false]];
+  expect(await list({})).toEqual([a, b, spanish, second]);
+  expect(await list({}, true)).toEqual([a, b, spanish, ["id-mature", "Ch. 1", "Manhwa", true], second]);
+  expect(await list({ origin: "Manga" })).toEqual([b, second]);
+  expect((await list({ show: "series" }, true)).map((i: any) => i[0])).toEqual(["id-a", "id-mature", "id-b"]);
+});
+
+test("shows the lists that people made", async () => {
+  let asked: any;
+  const lists = [["mine", "safe", 2], ["other", "safe", 1], ["hot", "erotica", 3], ["empty", "safe", 0]].map(([slug, content_rating, follows_count]) => ({ slug, title: slug, content_rating, follows_count, follow_count: 1, user_id: "u" }));
+  const json = async (url: string, { query }: any = {}) => {
+    if (url.includes("/genre")) return [];
+    if (url.endsWith("/follows")) return query.custom_list === "mine" ? [{ md_comics: { hid: "x", title: "X", content_rating: "safe" } }, { md_comics: { hid: "y", title: "Y", content_rating: "erotica" } }] : [];
+    if (url.endsWith("/list/list")) return lists;
+    if (url.endsWith("/list/recent")) asked = query;
+    if (url.endsWith("/list/recent")) return query.q === "nothing" ? [] : lists;
+    return { traits: { username: "Someone" } };
+  };
+  const ctx = { locale: "en", settings: { matureContent: false, own: {} }, memo: (_: string, __: number, f: () => unknown) => f(), http: { json } } as unknown as Context;
+  const of = async (id: string, slug = "mine") => (await plugin.section({ id: "list", params: { user: "u", slug } }, id, {}, null, ctx)).component as any;
+  expect((await of("allLists")).items.map((l: any) => [l.title, l.source])).toEqual([["mine", "2 series · 1 follower"], ["other", "1 series · 1 follower"]]);
+  expect(asked).toMatchObject({ sort: "updated_at", page: 1 });
+  const all = async (selected: Record<string, string>) => (await plugin.section({ id: "lists" }, "allLists", selected, null, ctx)).component as any;
+  await all({ q: " cats ", type: "manhwa", genre: "drama", demographic: "2" });
+  expect(asked).toMatchObject({ q: "cats", sort: "best_match", types: "manhwa", genres_in: "drama", demographics: "2" });
+  expect(asked.accept_erotic_content).toBeUndefined();
+  expect((await all({ q: "nothing", sort: "created_at" })).title).toBe("No Lists Found");
+  expect((await of("listAbout")).text).toBe("By Someone · 2 series · 1 follower");
+  expect((await of("listSeries")).items.map((i: any) => i.id)).toEqual(["x"]);
+  expect((await of("listSeries", "hot")).button.action.url).toBe("https://comick.dev/user/u/list/hot");
+  expect((await of("listOthers")).groups[0].links.map((l: any) => l.title)).toEqual(["other"]);
 });

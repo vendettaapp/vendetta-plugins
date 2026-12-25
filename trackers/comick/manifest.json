@@ -3,7 +3,7 @@
   "id": "dev.comick",
   "name": "Comick",
   "description": "Track manga, manhwa and manhua with Comick.dev",
-  "version": "0.16.0",
+  "version": "0.17.0",
   "requires": ["dev.comick.comments"],
   "minAppVersion": "0.1.0",
   "hosts": ["api.comick.dev"],

@@ -2,7 +2,7 @@ import type * as V from "../../sdk/vendetta";
 import { API } from "../../shared/comick";
 import { compact } from "../../shared/numbers";
 import { DAY } from "../../shared/time";
-import { DEMOGRAPHICS, ORIGINS, STATUSES } from "./api";
+import { DEMOGRAPHICS, ORIGINS, STATUSES, isMature, pageGenres } from "./api";
 
 /** Comick serves a 500 px wide copy of every cover beside the original. */
 export const image = (key: string) => `https://meo.comick.pictures/${key.replace(/\.[^.]+$/, "")}-s.jpg`;
@@ -31,12 +31,10 @@ export const chapter = (n: unknown) => (n === null || n === undefined || n === "
 /** Genre names by Comick's number for them. `learnGenres` fills it before a list is made. */
 let genreNames = new Map<number, string>();
 const genresOf = (comic: any): string[] =>
-  (comic.genres ?? comic.md_comic_md_genres?.map((g: any) => g.md_genres?.id) ?? [])
-    .map((id: number) => genreNames.get(id))
-    .filter(Boolean);
+  (comic.genres?.map((id: number) => genreNames.get(id)) ?? pageGenres(comic).map((g) => g.name)).filter(Boolean);
 
 export function item(comic: any, extra: Partial<V.SeriesItem> = {}): V.SeriesItem {
-  return { id: comic.hid ?? comic.slug, title: title(comic), cover: cover(comic), subtitle: kind(comic), genres: genresOf(comic), ...extra };
+  return { id: comic.hid ?? comic.slug, title: title(comic), cover: cover(comic), subtitle: kind(comic), genres: genresOf(comic), mature: isMature(comic), ...extra };
 }
 
 export function detailedItem(comic: any): V.SeriesItem {

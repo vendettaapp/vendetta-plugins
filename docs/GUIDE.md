@@ -59,6 +59,12 @@ Optional functions add features:
 
 Give library entries `facets`, such as `{ Type: "Manhwa" }`, and the app offers them as filters.
 
+Three things help everywhere:
+
+- Set `mature: true` on series for adults only, and on links and collections with a picture of one. People can have the covers of those blurred in lists.
+- In `chapters`, a group can be a name, or a name with a `page` of your plugin, such as `{ name: "Some Group", page: { id: "group", params: { slug: "some-group" }, title: "Some Group" } }`. Holding a chapter then leads to that page.
+- Give requests `canWait: true` when a list needs one for each of its rows. They leave part of your `rateLimits` free, so that other pages still open at once.
+
 ## The page of a series
 
 `series` fills in a form: what the site knows about the series, such as `writers`, `score`, `tags` or `related`. The app makes the page of it. It picks the components, writes the headings in the reader's language, sorts everything into tabs, and adds the buttons for the website and for sharing. Only `id` and `title` are needed, and what is missing takes no room. `SeriesForm` in [`vendetta.d.ts`](../sdk/vendetta.d.ts) lists all fields.

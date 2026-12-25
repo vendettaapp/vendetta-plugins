@@ -33,7 +33,8 @@ export const ask = (path: string, body: unknown, seconds: number, ctx: V.Context
 
 export const mature = (ctx: V.Context) => ctx.settings.matureContent;
 export const genreNames = (s: any): string[] => (s.genres ?? []).map((g: any) => g.genre);
-export const allowed = (ctx: V.Context) => (s: any) => !!s && !OTHER_TYPES.includes(s.type) && (mature(ctx) || !genreNames(s).some((g) => MATURE_GENRES.includes(g)));
+export const isMature = (s: any): boolean => genreNames(s).some((g) => MATURE_GENRES.includes(g));
+export const allowed = (ctx: V.Context) => (s: any) => !!s && !OTHER_TYPES.includes(s.type) && (mature(ctx) || !isMature(s));
 /** Lists with nothing but names have novels too. Those are all called "… (Novel)". */
 export const isNovel = (name?: string) => /\((light |web )?novel\)\s*$/i.test(name ?? "");
 

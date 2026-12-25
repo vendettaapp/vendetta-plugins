@@ -24,7 +24,7 @@ export function item(m: any, ctx: V.Context, extra: Partial<V.SeriesItem> = {}):
   return {
     id: String(m.id), title: shown, originalTitle: original(m, ctx), otherTitles: names(m).filter((n) => n !== shown), cover: cover(m), kind: kind(m, ctx), status: PUBLICATION[m.status],
     subtitle: [kind(m, ctx), demographic(m) && named(demographic(m), ctx)].filter(Boolean).join(" · "),
-    score: m.score ? String(m.score) : undefined, genres: (m.genres ?? []).map((g: any) => named(g, ctx)), ...extra,
+    score: m.score ? String(m.score) : undefined, genres: (m.genres ?? []).map((g: any) => named(g, ctx)), mature: !!m.isCensored, ...extra,
   };
 }
 

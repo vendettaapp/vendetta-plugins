@@ -3,7 +3,7 @@
   "id": "app.kitsu",
   "name": "Kitsu",
   "description": "Track manga, manhwa and manhua with Kitsu.app. Unofficial.",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "requires": ["app.kitsu.comments"],
   "minAppVersion": "0.1.0",
   "hosts": ["kitsu.app"],

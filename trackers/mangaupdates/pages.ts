@@ -3,7 +3,7 @@ import { include } from "../../shared/filters";
 import { compact } from "../../shared/numbers";
 import { unhtml, unique } from "../../shared/text";
 import { DAY, HOUR, date, thisYear } from "../../shared/time";
-import { ALL_TYPES, COUNTRIES, DEMOGRAPHICS, type Found, PAGE, ask, find, get, isNovel, lookUp, ofType, period, record, typeChips } from "./api";
+import { type Found, ALL_TYPES, COUNTRIES, DEMOGRAPHICS, PAGE, ask, find, get, isMature, isNovel, lookUp, ofType, period, record, typeChips } from "./api";
 import { image, item, kind, place, readers, thumbnail, time } from "./mapping";
 import { categoryList, genreList } from "./search";
 import { related, suggestions } from "./series";
@@ -192,7 +192,7 @@ export async function section(ref: V.PageRef, id: string, selected: Record<strin
     case "types": {
       const items = await Promise.all(Object.entries(COUNTRIES).map(async ([type, country]): Promise<V.Collection> => {
         const { list } = await find({ orderby: "list_reading", type: [type] }, ctx, 1, DAY);
-        return { title: type, subtitle: `From ${country}`, covers: unique<string>(list.slice(0, 7).map(thumbnail)), action: typePage(type) };
+        return { title: type, subtitle: `From ${country}`, covers: unique<string>(list.filter((s) => !isMature(s)).slice(0, 7).map(thumbnail)), action: typePage(type) };
       }));
       return { component: { type: "collections", layout: "tiles", items } };
     }

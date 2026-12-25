@@ -3,7 +3,7 @@
   "id": "one.shikimori",
   "name": "Shikimori",
   "description": "Track manga, manhwa and manhua with Shikimori, in Russian or English. Unofficial.",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "requires": ["one.shikimori.comments"],
   "minAppVersion": "0.1.0",
   "hosts": ["shikimori.io"],

@@ -12,7 +12,7 @@ const kind = (m: any): string => [type(m), demographics(m)[0]].filter(Boolean).j
 export const genres = (m: any): string[] => [...demographics(m), ...(m.genres ?? [])];
 
 export const item = (m: any, extra: Partial<V.SeriesItem> = {}): V.SeriesItem =>
-  ({ id: String(m.id), title: title(m), cover: cover(m), subtitle: kind(m) || undefined, genres: genres(m), ...extra });
+  ({ id: String(m.id), title: title(m), cover: cover(m), subtitle: kind(m) || undefined, genres: genres(m), mature: !!m.isAdult, ...extra });
 
 export function detailedItem(m: any): V.SeriesItem {
   const stats: V.Stat[] = [];

@@ -125,7 +125,7 @@ export async function section(ref: V.PageRef, id: string, selected: Record<strin
         const found = await find({ "filter[subtype]": type, sort: "popularityRank" }, ctx, DAY);
         return {
           title: TYPES[type]!, subtitle: `From ${country}`, note: `${compact(found.count)} series`,
-          covers: unique<string>(found.data.filter(allowed(ctx)).slice(0, 7).map((m) => image(m.posterImage, "small"))), action: typePage(type),
+          covers: unique<string>(found.data.filter(allowed(ctx)).filter((m) => m.ageRating !== "R18").slice(0, 7).map((m) => image(m.posterImage, "small"))), action: typePage(type),
         };
       }));
       return { component: { type: "collections", layout: "tiles", items: tiles } };

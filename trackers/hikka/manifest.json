@@ -3,7 +3,7 @@
   "id": "io.hikka",
   "name": "Hikka",
   "description": "Track manga, manhwa and manhua with Hikka.io, the Ukrainian encyclopedia. Unofficial.",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "requires": ["io.hikka.comments"],
   "minAppVersion": "0.1.0",
   "hosts": ["api.hikka.io"],

@@ -2,7 +2,7 @@ import type * as V from "../../sdk/vendetta";
 import { compact } from "../../shared/numbers";
 import { hideSpoilers, plain, unhtml, unique } from "../../shared/text";
 import { DAY } from "../../shared/time";
-import { DEMOGRAPHICS, PERIODS, ask, genreNames, get } from "./api";
+import { DEMOGRAPHICS, PERIODS, ask, genreNames, get, isMature } from "./api";
 import { SPOKEN, languageOf, readDescription } from "./description";
 
 export const image = (s: any): string | undefined => s.image?.url?.original ?? undefined;
@@ -28,7 +28,7 @@ const originalTitle = (s: any): string | undefined => {
   return own && own !== "en" ? (s.associated ?? []).map((a: any) => unhtml(a.title)).find((n: string) => languageOf(n, own) === own) : undefined;
 };
 export const item = (s: any, extra: Partial<V.SeriesItem> = {}): V.SeriesItem =>
-  ({ id: String(s.series_id), title: title(s), originalTitle: originalTitle(s), cover: image(s), subtitle: kind(s), genres: genres(s), kind: s.type, score: score(s), ...extra });
+  ({ id: String(s.series_id), title: title(s), originalTitle: originalTitle(s), cover: image(s), subtitle: kind(s), genres: genres(s), kind: s.type, score: score(s), mature: isMature(s), ...extra });
 
 export function detailedItem(s: any): V.SeriesItem {
   const stats: V.Stat[] = [];

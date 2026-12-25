@@ -1,4 +1,7 @@
 import type * as V from "../../sdk/vendetta";
+import { API } from "../../shared/comick";
+import { unlessMissing } from "../../shared/missing";
+import { DAY } from "../../shared/time";
 
 export const DEMOGRAPHICS = ["", "Shounen", "Shoujo", "Seinen", "Josei"];
 export const STATUSES = ["", "Ongoing", "Completed", "Cancelled", "Hiatus"];
@@ -28,11 +31,24 @@ export const gender = (wanted?: number[]) => {
 };
 export const preferences = (ctx: V.Context) => ({ gender: gender(audiences(ctx)), comic_types: types(ctx), accept_mature_content: mature(ctx) || undefined });
 
+/** Lists have the numbers of genres in `genres`, and the page of a series has these, without numbers. */
+export const pageGenres = (comic: any): any[] => (comic.md_comic_md_genres ?? []).map((g: any) => g.md_genres).filter(Boolean);
+
+/** Everything about a series. It is known by its id and by its slug. */
+export const comic = (id: string, ctx: V.Context, cacheSeconds = 300, canWait = false) =>
+  ctx.http.json(`${API}/v1.0/comic/${encodeURIComponent(id)}/`, { query: { title_locale: ctx.locale.slice(0, 2) }, cacheSeconds, canWait });
+/** For lists that say too little about their series. Null for one that is gone. */
+export const comicPage = (slug: string, ctx: V.Context) => ctx.memo(`page:${slug}`, DAY, async () => {
+  const c = (await unlessMissing(comic(slug, ctx, DAY, true)))?.comic;
+  return c ? { hid: c.hid, slug: c.slug, title: c.title, country: c.country, demographic: c.demographic, content_rating: c.content_rating, md_titles: c.md_titles, md_covers: c.md_covers?.slice(0, 1), md_comic_md_genres: pageGenres(c).map(({ name, slug }) => ({ md_genres: { name, slug } })) } : null;
+});
+
 /** Adult, Mature, Hentai, Erotica and Smut. Comick rates many series "suggestive" or even "safe" that have one of these. */
-const MATURE_GENRES = [2, 3, 36, 46, 270];
+const MATURE_IDS = [2, 3, 36, 46, 270];
+export const MATURE_GENRES = ["adult", "erotica", "hentai", "mature", "smut"];
 export const isMature = (comic: any): boolean =>
   ["erotica", "pornographic"].includes(comic.content_rating) ||
-  (comic.genres ?? comic.md_comic_md_genres?.map((g: any) => g.md_genres?.id) ?? []).some((id: number) => MATURE_GENRES.includes(id));
+  (comic.genres ?? []).some((id: number) => MATURE_IDS.includes(id)) || pageGenres(comic).some((g) => MATURE_GENRES.includes(g.slug));
 export const allowed = (ctx: V.Context) => (record: any) => mature(ctx) || !isMature(record.md_comics ?? record);
 /** For the lists on Home and Updates, which follow the settings. */
 export const suits = (ctx: V.Context, wanted = audiences(ctx)) => (record: any) =>

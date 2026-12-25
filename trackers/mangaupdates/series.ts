@@ -6,7 +6,7 @@ import { optional } from "../../shared/missing";
 import { sum } from "../../shared/numbers";
 import { hideSpoilers, plain, unhtml, unique } from "../../shared/text";
 import { DAY, HOUR } from "../../shared/time";
-import { MATURE_GENRES, OTHER_TYPES, PERIODS, genreNames, get, isFine, isNovel, record } from "./api";
+import { OTHER_TYPES, PERIODS, get, isFine, isMature, isNovel, record } from "./api";
 import { SPOKEN, bareName, languageOf, readDescription } from "./description";
 import { demographics, genres, image, longReviews, place, publication, score, thumbnail, title } from "./mapping";
 
@@ -54,7 +54,7 @@ export async function series(id: string, ctx: V.Context): Promise<V.SeriesForm> 
     url: s.url ?? `https://www.mangaupdates.com/series/${s.series_id.toString(36).padStart(7, "0")}`,
     otherTitle: names.find(([l]) => l && l === own)?.[1] ?? alternatives[0], names: namesByLanguage(names, own),
     reading: own === "ja" ? "rightToLeft" : own === "ko" || own === "zh" ? "vertical" : undefined,
-    mature: genreNames(s).some((g) => MATURE_GENRES.includes(g)),
+    mature: isMature(s),
 
     kind: s.type ? { text: s.type, icon: "book" } : undefined, audience: demographics(s).map((d) => ({ text: d })),
     status: publication(s.status), started: s.year ? String(s.year) : undefined, latestChapter: label(s.latest_chapter) ?? undefined, licensed: s.licensed ?? false,

@@ -4,7 +4,9 @@ import { compact } from "../../shared/numbers";
 import { DAY, HOUR } from "../../shared/time";
 import { DEMOGRAPHICS, allowed, audiences, gender, preferences, ratings, suits, types } from "./api";
 import { forum, forumChoices, replies, writing } from "./forum";
-import { chapter, image, item, kind, learnGenres, review } from "./mapping";
+import { groupNumbers, groupReleases, groupSections } from "./groups";
+import { listCard, listChoices, listSection, lists } from "./lists";
+import { chapter, item, kind, learnGenres, review } from "./mapping";
 
 const PERIODS: V.Choice[] = [
   { id: "7", title: "7d" },
@@ -57,12 +59,7 @@ const top = (ctx: V.Context) =>
       arrivals: t.news.filter(fits).map((c: any) => item(c, { subtitle: chapter(c.last_chapter) ?? kind(c) })),
       completed: t.completions.filter(fits).map((c: any) => item(c, { subtitle: c.last_chapter ? `${c.last_chapter} chapters` : kind(c) })),
       reviews: t.recentReviews.filter((r: any) => ok(r) && r.content).slice(0, 20).map((r: any) => review(r, r.md_comics)),
-      lists: t.recentCustomLists.filter(ok).filter((l: any) => l.cover).slice(0, 20).map((l: any) => ({
-        title: l.title,
-        subtitle: l.follows_count ? `${l.follows_count} series` : undefined,
-        image: image(l.cover),
-        action: { type: "openUrl", url: `${SITE}/user/${l.user_id}/list/${l.slug}` },
-      })),
+      lists: t.recentCustomLists.filter(ok).filter((l: any) => l.cover).slice(0, 20).map(listCard),
     };
   });
 
@@ -110,7 +107,7 @@ const updatesSection = (heading?: string): V.Section => ({
   endless: true,
 });
 
-export function page(ref: V.PageRef): V.Page {
+export async function page(ref: V.PageRef, ctx: V.Context): Promise<V.Page> {
   switch (ref.id) {
     case "home":
       return {
@@ -127,7 +124,7 @@ export function page(ref: V.PageRef): V.Page {
           rankingSection("newfollow"),
           rankingSection("trending"),
           { id: "reviews", title: "Recent Reviews", placeholder: { type: "comments", layout: "cards" } },
-          { id: "lists", title: "Recently Updated Custom Lists", placeholder: { type: "links", layout: "cards" } },
+          { id: "lists", title: "Recently Updated Custom Lists", seeAll: { type: "openPage", page: { id: "lists", title: "Custom Lists" } }, placeholder: { type: "links", layout: "cards" } },
           // Not on the site's own page.
           { ...rankingSection("follow"), optional: true },
           { ...rankingSection("trending"), id: "spotlight", title: "Spotlight", placeholder: "focus", optional: true },
@@ -145,6 +142,12 @@ export function page(ref: V.PageRef): V.Page {
     case "person":
     case "publisher":
       return { title: ref.title, sections: [{ id: ref.id, placeholder: "grid" }] };
+    case "group":
+      return { title: ref.title, sections: groupSections };
+    case "lists":
+      return { title: "Custom Lists", sections: [{ id: "allLists", selectors: await listChoices(ctx), placeholder: { type: "links", layout: "articles" }, endless: true }] };
+    case "list":
+      return { title: ref.title, sections: [{ id: "listAbout", placeholder: { type: "text" } }, { id: "listSeries", placeholder: "grid" }, { id: "listOthers", placeholder: "none" }] };
     case "forum":
       return { title: "Forum", sections: [writing("Start a Discussion", `${SITE}/forum/new`), { id: "forum", selectors: forumChoices, placeholder: { type: "links", layout: "articles" }, endless: true }] };
     case "thread":
@@ -163,6 +166,16 @@ export async function section(
   if (id.startsWith("comments:")) return replies(id.slice("comments:".length), cursor, ctx);
   await learnGenres(ctx);
   switch (id) {
+    case "groupNumbers":
+      return groupNumbers(ref.params!.slug!, ctx);
+    case "groupReleases":
+      return groupReleases(ref.params!.slug!, selected, cursor, ctx);
+    case "allLists":
+      return lists(selected, cursor, ctx);
+    case "listAbout":
+    case "listSeries":
+    case "listOthers":
+      return listSection(id, ref.params!, ctx);
     case "forum":
       return forum(selected, cursor, ctx);
     case "post": {

@@ -4,7 +4,7 @@ import { compact, scoreCounts } from "../../shared/numbers";
 import { brief, hidden, numeric, plain, unhtml, unique } from "../../shared/text";
 import { isoTime } from "../../shared/time";
 import { isEnglish } from "../../shared/words";
-import { PUBLICATION, SITE, STATUSES, allowed } from "./api";
+import { PUBLICATION, SITE, STATUSES, allowed, isMature } from "./api";
 import { type Text, counted, t, translated } from "./texts";
 
 /** The chosen one first, then as on hikka.io: Ukrainian, English, original. */
@@ -33,6 +33,7 @@ export const item = (m: any, ctx: V.Context, extra: Partial<V.SeriesItem> = {}):
   cover: m.image ?? undefined,
   subtitle: kind(m, ctx) || undefined,
   genres: genres(m, ctx),
+  mature: isMature(m),
   kind: typeOf(m, ctx),
   status: PUBLICATION[m.status],
   score: m.score ? m.score.toFixed(2) : undefined,
@@ -93,6 +94,7 @@ export const collection = (c: any, ctx: V.Context): V.Collection => ({
   stats: [...(c.vote_score > 0 ? [{ icon: "up" as const, value: String(c.vote_score) }] : []), ...(c.comments_count ? [{ icon: "chat" as const, value: String(c.comments_count) }] : [])],
   // Its writer says that the covers give something away.
   covers: c.spoiler ? [] : c.collection.map((e: any) => e.content).filter(allowed(ctx)).map((m: any) => m.image).filter(Boolean).slice(0, 5),
+  mature: c.collection.some((e: any) => isMature(e.content ?? {})),
   action: { type: "openPage", page: { id: "collection", title: c.title, params: { id: c.reference } } },
 });
 

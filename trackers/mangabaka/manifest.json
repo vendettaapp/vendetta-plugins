@@ -3,7 +3,7 @@
   "id": "org.mangabaka",
   "name": "MangaBaka",
   "description": "Track manga, manhwa and manhua with MangaBaka.org",
-  "version": "0.4.3",
+  "version": "0.4.4",
   "minAppVersion": "0.1.0",
   "hosts": ["api.mangabaka.org"],
   "rateLimits": [

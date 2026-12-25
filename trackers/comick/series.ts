@@ -4,12 +4,10 @@ import { include } from "../../shared/filters";
 import { language, namesByLanguage } from "../../shared/links";
 import { compact, scoreCounts } from "../../shared/numbers";
 import { HOUR, isoTime } from "../../shared/time";
-import { DEMOGRAPHICS, ORIGINS, PUBLICATION, allowed, isMature } from "./api";
+import { DEMOGRAPHICS, ORIGINS, PUBLICATION, allowed, comic, isMature, pageGenres } from "./api";
+import { groupPage } from "./groups";
 import { cover, image, item, learnGenres, review, title } from "./mapping";
 import { linkRows } from "./sites";
-
-const comic = (id: string, ctx: V.Context) =>
-  ctx.http.json(`${API}/v1.0/comic/${encodeURIComponent(id)}/`, { query: { title_locale: ctx.locale.slice(0, 2) }, cacheSeconds: 300 });
 
 export async function covers(id: string, ctx: V.Context): Promise<V.Cover[]> {
   // This address only knows series by their slug.
@@ -58,7 +56,7 @@ export async function series(id: string, ctx: V.Context): Promise<V.SeriesForm> 
   const how = scores(c);
   const people = (list: any[] = []): V.Person[] =>
     list.map((p) => ({ name: p.name, action: { type: "openPage", page: { id: "person", title: p.name, params: { slug: p.slug } } } }));
-  const genres: any[] = (c.md_comic_md_genres ?? []).map((g: any) => g.md_genres);
+  const genres: any[] = pageGenres(c);
   const ofGroup = (group: string): V.Chip[] => genres.filter((g) => g.group?.toLowerCase() === group).map((g) => ({ text: g.name, action: include("genres", g.slug) }));
 
   const tags: V.Chip[] = (c.mu_comic_categories ?? [])
@@ -119,6 +117,8 @@ export async function chapters(id: string, language: string, ctx: V.Context): Pr
     uploads: data.chapters.map((c: any): V.Upload => {
       const groups: any[] = (c.md_chapters_groups ?? []).map((g: any) => g.md_groups).filter(Boolean);
       const names: string[] = groups.length ? groups.map((g) => g.title) : (c.group_name ?? []);
+      // The one that Comick puts official releases under isn't a group.
+      const page = (g: any) => (g.slug && !g.official && g.title !== "Official" ? groupPage(g.title, g.slug) : undefined);
       const name = c.chap ? `${c.hid}-chapter-${c.chap}-${c.lang}` : c.hid;
       const url = `${SITE}/comic/${encodeURIComponent(id)}/${encodeURIComponent(name)}`;
       return {
@@ -126,7 +126,7 @@ export async function chapters(id: string, language: string, ctx: V.Context): Pr
         number: c.chap ?? undefined,
         volume: c.vol ?? undefined,
         title: c.title || undefined,
-        groups: names,
+        groups: groups.length ? groups.map((g) => ({ name: g.title, page: page(g) })) : names,
         official: groups.some((g) => g.official) || names.includes("Official"),
         releasedAt: isoTime(c.created_at),
         url,

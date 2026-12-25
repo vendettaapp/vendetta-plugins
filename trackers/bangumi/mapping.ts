@@ -91,7 +91,7 @@ export function item(m: any, ctx: V.Context, extra: Partial<V.SeriesItem> = {}):
   return {
     id: String(m.id), title: shown, originalTitle: m.name?.trim() && m.name.trim() !== shown ? m.name.trim() : undefined, otherTitles: names(m).filter((n) => n !== shown), cover: picture(m), kind: kind(m, ctx), status: state && PUBLICATION[state],
     subtitle: [kind(m, ctx), ...vocabulary(m, AUDIENCES).slice(0, 1).map(t)].join(" · "),
-    score: m.rating?.score ? m.rating.score.toFixed(1) : undefined, genres: genres(m).map(t), ...extra,
+    score: m.rating?.score ? m.rating.score.toFixed(1) : undefined, genres: genres(m).map(t), mature: !!m.nsfw, ...extra,
   };
 }
 
