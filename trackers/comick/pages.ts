@@ -251,7 +251,7 @@ async function updates(selected: Record<string, string>, cursor: string | null, 
   const items = chapters
     .map((c) =>
       item(c.md_comics, {
-        subtitle: c.md_chapters_groups?.[0]?.md_groups?.title ?? c.group_name?.[0] ?? kind(c.md_comics),
+        subtitle: (ctx.settings.hidesGroups ? undefined : c.md_chapters_groups?.[0]?.md_groups?.title ?? c.group_name?.[0]) ?? kind(c.md_comics),
         chapter: chapter(c.chap) ?? (c.vol ? `Vol. ${c.vol}` : (c.title ?? undefined)),
         updatedAt: c.created_at ?? c.updated_at,
         stats: c.md_comics.comment_count ? [{ icon: "chat", value: compact(c.md_comics.comment_count) }] : [],

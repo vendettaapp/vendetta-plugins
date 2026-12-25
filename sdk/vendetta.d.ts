@@ -75,8 +75,8 @@ type Awaitable<T> = T | Promise<T>;
 export interface Context {
   readonly appVersion: string;
   readonly locale: string;
-  /** `own` has what `settings` in the manifest describes, by id. */
-  readonly settings: { readonly matureContent: boolean; readonly own: Readonly<Record<string, boolean | string>> };
+  /** `own` has what `settings` in the manifest describes, by id. With `hidesGroups`, whoever released a chapter isn't named anywhere. */
+  readonly settings: { readonly matureContent: boolean; readonly hidesGroups?: boolean; readonly own: Readonly<Record<string, boolean | string>> };
   readonly http: {
     /**
      * Only hosts from the manifest are reachable, over HTTPS. The app adds the login itself.

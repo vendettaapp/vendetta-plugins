@@ -104,8 +104,8 @@ export function page(ref: V.PageRef): V.Page {
 
 const chapterOf = (r: any): string | undefined => [r.volume && `Vol. ${r.volume}`, r.chapter && `Ch. ${r.chapter}`].filter(Boolean).join(" ") || undefined;
 
-const groups = (r: any): V.Chip[] =>
-  (r.groups ?? []).map((g: any) => ({ text: unhtml(g.name), action: g.group_id ? { type: "openPage", page: { id: "group", title: unhtml(g.name), params: { id: String(g.group_id) } } } : undefined }));
+const groups = (r: any, ctx: V.Context): V.Chip[] =>
+  (ctx.settings.hidesGroups ? [] : r.groups ?? []).map((g: any) => ({ text: unhtml(g.name), action: g.group_id ? { type: "openPage", page: { id: "group", title: unhtml(g.name), params: { id: String(g.group_id) } } } : undefined }));
 
 /** One line for each series, with its newest chapter. The cursor has the page, and the series that were already there. */
 async function releases(query: Record<string, unknown>, cursor: string | null, ctx: V.Context, most = PAGE): Promise<{ items: V.SeriesItem[]; cursor: string | null }> {
@@ -125,7 +125,7 @@ async function releases(query: Record<string, unknown>, cursor: string | null, c
     }
     for (const s of await lookUp([...newest.keys()], ctx)) {
       const r = newest.get(String(s.series_id));
-      items.push(item(s, { chapter: chapterOf(r), updatedAt: time(r.time_added), by: groups(r) }));
+      items.push(item(s, { chapter: chapterOf(r), updatedAt: time(r.time_added), by: groups(r, ctx) }));
     }
     more = page * PAGE < found.total_hits;
   }
@@ -181,7 +181,9 @@ export async function section(ref: V.PageRef, id: string, selected: Record<strin
         if (!found.results.length) return nothing("No Releases Yet", "calendar");
         const rows = found.results.map(({ record: r }: any): V.MetadataRow => ({
           label: chapterOf(r) ?? "Release",
-          chips: (groups(r).length ? groups(r) : [{ text: "Unknown group" }]).map((g, i) => ({ ...g, detail: i || !r.release_date ? undefined : date(r.release_date) })),
+          chips: ctx.settings.hidesGroups
+            ? [{ text: r.release_date ? date(r.release_date) : "Released" }]
+            : (groups(r, ctx).length ? groups(r, ctx) : [{ text: "Unknown group" }]).map((g, i) => ({ ...g, detail: i || !r.release_date ? undefined : date(r.release_date) })),
         }));
         return { component: { type: "facts", rows }, cursor: page * PAGE < found.total_hits ? String(page + 1) : null };
       }
