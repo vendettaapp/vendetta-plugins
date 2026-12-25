@@ -5,7 +5,7 @@ import { DAY, HOUR } from "../../shared/time";
 import { DEMOGRAPHICS, allowed, audiences, gender, preferences, ratings, suits, types } from "./api";
 import { forum, forumChoices, replies, writing } from "./forum";
 import { groupNumbers, groupReleases, groupSections } from "./groups";
-import { listCard, listChoices, listSection, lists } from "./lists";
+import { listAbout, listChoices, listCard, listPage, listSeries, lists, listsOf } from "./lists";
 import { chapter, item, kind, learnGenres, review } from "./mapping";
 
 const PERIODS: V.Choice[] = [
@@ -147,7 +147,10 @@ export async function page(ref: V.PageRef, ctx: V.Context): Promise<V.Page> {
     case "lists":
       return { title: "Custom Lists", sections: [{ id: "allLists", selectors: await listChoices(ctx), placeholder: { type: "links", layout: "articles" }, endless: true }] };
     case "list":
-      return { title: ref.title, sections: [{ id: "listAbout", placeholder: { type: "text" } }, { id: "listSeries", placeholder: "grid" }, { id: "listOthers", placeholder: "none" }] };
+      // Its own title is in it, with room for all of it.
+      return { title: "Custom List", sections: listPage };
+    case "listsOf":
+      return { title: ref.title, sections: [{ id: "listsOf", placeholder: { type: "links", layout: "articles" } }] };
     case "forum":
       return { title: "Forum", sections: [writing("Start a Discussion", `${SITE}/forum/new`), { id: "forum", selectors: forumChoices, placeholder: { type: "links", layout: "articles" }, endless: true }] };
     case "thread":
@@ -173,9 +176,11 @@ export async function section(
     case "allLists":
       return lists(selected, cursor, ctx);
     case "listAbout":
+      return listAbout(ref.params!, ref.title, ctx);
     case "listSeries":
-    case "listOthers":
-      return listSection(id, ref.params!, ctx);
+      return listSeries(ref.params!, selected, cursor, ctx);
+    case "listsOf":
+      return listsOf(ref.params!.user!, ctx);
     case "forum":
       return forum(selected, cursor, ctx);
     case "post": {

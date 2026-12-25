@@ -59,10 +59,11 @@ Optional functions add features:
 
 Give library entries `facets`, such as `{ Type: "Manhwa" }`, and the app offers them as filters.
 
-Three things help everywhere:
+Four things help everywhere:
 
 - Set `mature: true` on series for adults only, and on links and collections with a picture of one. People can have the covers of those blurred in lists.
 - In `chapters`, a group can be a name, or a name with a `page` of your plugin, such as `{ name: "Some Group", page: { id: "group", params: { slug: "some-group" }, title: "Some Group" } }`. Holding a chapter then leads to that page.
+- Pages for a list that someone made start with a `text` in the layout `intro`: a picture, who made it, a description and buttons. Give its series `progress`, such as `{ status: "reading", chapter: "91", total: "92" }`, to say how far that person is.
 - Give requests `canWait: true` when a list needs one for each of its rows. They leave part of your `rateLimits` free, so that other pages still open at once.
 
 ## The page of a series
@@ -102,7 +103,7 @@ There are thirteen. Most have a `layout`, which says how the same content is lai
 | `people` | Characters, authors | `rail`, `grid` |
 | `numbers` | Statistics, ratings, bars | `strip`, `sites`, `boxes`, `bars`, `columns`, `stack` |
 | `facts` | Names and what belongs to them | |
-| `text` | A description, or a note about something | `plain`, `box`, `page` |
+| `text` | A description, or a note about something | `plain`, `box`, `page`, `intro` |
 | `comments` | Comments, reviews, short opinions | `thread`, `votes`, `reviews`, `cards` |
 | `pictures` | Covers of one series | `rail`, `grid` |
 | `header`, `buttons`, `chapters` | The top of a series, its buttons, its chapters | |

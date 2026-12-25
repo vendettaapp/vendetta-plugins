@@ -74,7 +74,8 @@
           "background": "#ffffff", "card": "#f9fafb", "fill": "#f3f4f6", "border": "#e5e7eb",
           "text": "#111827", "mutedText": "#6b7280", "primary": "#2563eb", "onPrimary": "#ffffff", "link": "#1d4ed8",
           "destructive": "#dc2626", "positive": "#15803d",
-          "rank1": "#fb2c36", "rank2": "#fe6e00", "rank3": "#edb200", "hot": "#fb2c36", "new": "#00c758", "star": "#d97706"
+          "rank1": "#fb2c36", "rank2": "#fe6e00", "rank3": "#edb200", "hot": "#fb2c36", "new": "#00c758", "star": "#d97706",
+          "reading": "#15803d", "completed": "#1d4ed8", "planned": "#111827"
         }
       },
       {
@@ -83,7 +84,8 @@
           "background": "#1f2937", "card": "#111827", "fill": "#374151", "border": "#374151",
           "text": "#d1d5db", "mutedText": "#9ca3af", "primary": "#2563eb", "onPrimary": "#ffffff", "link": "#60a5fa",
           "destructive": "#f87171", "positive": "#4ade80",
-          "rank1": "#fb2c36", "rank2": "#fe6e00", "rank3": "#edb200", "hot": "#fb2c36", "new": "#00c758", "star": "#fbbf24"
+          "rank1": "#fb2c36", "rank2": "#fe6e00", "rank3": "#edb200", "hot": "#fb2c36", "new": "#00c758", "star": "#fbbf24",
+          "reading": "#22c55e", "completed": "#60a5fa", "planned": "#d1d5db"
         }
       },
       {
@@ -92,7 +94,8 @@
           "background": "#1c1c1c", "card": "#171717", "fill": "#262626", "border": "#ffffff1a",
           "text": "#fafafa", "mutedText": "#a1a1a1", "primary": "#155dfc", "onPrimary": "#ffffff", "link": "#60a5fa",
           "destructive": "#ff6568", "positive": "#4ade80",
-          "rank1": "#fb2c36", "rank2": "#fe6e00", "rank3": "#edb200", "hot": "#fb2c36", "new": "#00c758", "star": "#fbbf24"
+          "rank1": "#fb2c36", "rank2": "#fe6e00", "rank3": "#edb200", "hot": "#fb2c36", "new": "#00c758", "star": "#fbbf24",
+          "reading": "#22c55e", "completed": "#60a5fa", "planned": "#fafafa"
         }
       }
     ]

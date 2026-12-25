@@ -7,7 +7,7 @@ import { kind, title } from "./mapping";
 const LIBRARY = `${API}/integrations/v1`;
 const entryUrl = (id: string) => `${LIBRARY}/me/library/${encodeURIComponent(id)}`;
 /** Comick numbers them from 1. */
-const TRACKING: V.TrackingStatus[] = ["reading", "completed", "onHold", "dropped", "planned"];
+export const TRACKING: V.TrackingStatus[] = ["reading", "completed", "onHold", "dropped", "planned"];
 
 function tracking(entry: any): V.Tracking {
   return {

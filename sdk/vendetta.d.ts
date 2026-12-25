@@ -382,6 +382,8 @@ export type Component =
   | { type: "facts"; rows: MetadataRow[] }
   /** `box` is something to know, next to what the page is about. `page` says why there is nothing else. */
   | { type: "text"; text?: string; title?: string; icon?: Icon; button?: ActionButton; tone?: "plain" | "info" | "good" | "warning"; layout?: "plain" | "box" | "page" }
+  /** Stands at the top of a page and says what it is about, such as a list that someone made. `note` is such as "16 series · 4 followers". */
+  | { type: "text"; layout: "intro"; title: string; text?: string; image?: string; /** The image is of something for adults only. */ mature?: boolean; /** Who made it. */ by?: Chip[]; note?: string; /** ISO 8601 */ updatedAt?: string; buttons?: ActionButton[] }
   /**
    * `thread` is in reading order: every comment, then its answers. `votes` is for opinions of a sentence, with their `likes` in front.
    * `reviews` has a box for each, and `cards` go sideways and lead to their `series`.
@@ -437,6 +439,8 @@ export interface SeriesItem {
   rank?: number;
   /** What it is to the series whose page it is on, such as "Sequel". */
   relation?: string;
+  /** In a list that someone made: how far they are with it. Rows show it, with `chapter` and `total` as "12 / 40". */
+  progress?: { status?: TrackingStatus; chapter?: string; /** The latest chapter there is. */ total?: string; score?: string; /** When its latest chapter came out or when they last read it, as on the site. ISO 8601 */ updatedAt?: string };
   /** In library entries: facts to filter by, such as `{ Type: "Manhwa" }`. The app makes a menu for each name. */
   facets?: Record<string, string>;
 }

@@ -160,14 +160,18 @@ test("shows the lists that people made", async () => {
   const lists = [["mine", "safe", 2], ["other", "safe", 1], ["hot", "erotica", 3], ["empty", "safe", 0]].map(([slug, content_rating, follows_count]) => ({ slug, title: slug, content_rating, follows_count, follow_count: 1, user_id: "u" }));
   const json = async (url: string, { query }: any = {}) => {
     if (url.includes("/genre")) return [];
-    if (url.endsWith("/follows")) return query.custom_list === "mine" ? [{ md_comics: { hid: "x", title: "X", content_rating: "safe" } }, { md_comics: { hid: "y", title: "Y", content_rating: "erotica" } }] : [];
+    if (url.endsWith("/follows")) return query.custom_list === "mine" ? [
+      { type: 5, created_at: "2026-03-01", chap: "1", md_comics: { hid: "z", title: "Z", content_rating: "safe", last_chapter: 5, uploaded_at: "2026-04-01" } },
+      { type: 1, read_at: "2026-02-01", score: null, reviews: { rating: "8" }, md_chapters2: { chap: "12" }, md_comics: { hid: "x", title: "X", content_rating: "safe", last_chapter: 40, uploaded_at: "2026-05-01" } },
+      { type: 1, md_comics: { hid: "y", title: "Y", content_rating: "erotica" } },
+    ] : [];
     if (url.endsWith("/list/list")) return lists;
     if (url.endsWith("/list/recent")) asked = query;
     if (url.endsWith("/list/recent")) return query.q === "nothing" ? [] : lists;
     return { traits: { username: "Someone" } };
   };
   const ctx = { locale: "en", settings: { matureContent: false, own: {} }, memo: (_: string, __: number, f: () => unknown) => f(), http: { json } } as unknown as Context;
-  const of = async (id: string, slug = "mine") => (await plugin.section({ id: "list", params: { user: "u", slug } }, id, {}, null, ctx)).component as any;
+  const of = async (id: string, slug = "mine", selected = {}) => (await plugin.section({ id: "list", params: { user: "u", slug } }, id, selected, null, ctx)).component as any;
   expect((await of("allLists")).items.map((l: any) => [l.title, l.source])).toEqual([["mine", "2 series · 1 follower"], ["other", "1 series · 1 follower"]]);
   expect(asked).toMatchObject({ sort: "updated_at", page: 1 });
   const all = async (selected: Record<string, string>) => (await plugin.section({ id: "lists" }, "allLists", selected, null, ctx)).component as any;
@@ -175,8 +179,13 @@ test("shows the lists that people made", async () => {
   expect(asked).toMatchObject({ q: "cats", sort: "best_match", types: "manhwa", genres_in: "drama", demographics: "2" });
   expect(asked.accept_erotic_content).toBeUndefined();
   expect((await all({ q: "nothing", sort: "created_at" })).title).toBe("No Lists Found");
-  expect((await of("listAbout")).text).toBe("By Someone · 2 series · 1 follower");
-  expect((await of("listSeries")).items.map((i: any) => i.id)).toEqual(["x"]);
+  expect(await of("listAbout")).toMatchObject({ layout: "intro", title: "mine", note: "2 series · 1 follower", by: [{ text: "Someone", action: { page: { id: "listsOf", params: { user: "u" } } } }] });
+  expect((await of("listSeries")).items.map((i: any) => [i.id, i.progress])).toEqual([
+    ["x", { status: "reading", chapter: "12", total: "40", score: "8", updatedAt: "2026-05-01" }],
+    ["z", { status: "planned", chapter: undefined, total: "5", score: undefined, updatedAt: "2026-04-01" }],
+  ]);
+  expect((await of("listSeries", "mine", { status: "5" })).items.map((i: any) => i.id)).toEqual(["z"]);
+  expect((await of("listSeries", "mine", { sort: "read" })).items.map((i: any) => i.id)).toEqual(["z", "x"]);
   expect((await of("listSeries", "hot")).button.action.url).toBe("https://comick.dev/user/u/list/hot");
-  expect((await of("listOthers")).groups[0].links.map((l: any) => l.title)).toEqual(["other"]);
+  expect((await of("listsOf")).items.map((l: any) => l.title)).toEqual(["mine", "other"]);
 });
