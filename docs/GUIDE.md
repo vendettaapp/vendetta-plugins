@@ -59,8 +59,10 @@ Optional functions add features:
 
 Give library entries `facets`, such as `{ Type: "Manhwa" }`, and the app offers them as filters.
 
-Four things help everywhere:
+Six things help everywhere:
 
+- Give series their `country` and `titles`, as far as the site knows them. People choose for each country whether they want English, romanised or original titles, and that works on every tracker that says which is which.
+- Series under `related` have a `relationKind`, and those under `recommended` have `votes`. From both, the app finds sequels of what someone finished, and suggestions for them. An author's page has `follow`: the id of the section with all works. People can follow authors then, and hear about new ones.
 - Set `mature: true` on series for adults only, and on links and collections with a picture of one. People can have the covers of those blurred in lists.
 - In `chapters`, a group can be a name, or a name with a `page` of your plugin, such as `{ name: "Some Group", page: { id: "group", params: { slug: "some-group" }, title: "Some Group" } }`. Holding a chapter then leads to that page.
 - Pages for a list that someone made start with a `text` in the layout `intro`: a picture, who made it, a description and buttons. Give its series `progress`, such as `{ status: "reading", chapter: "91", total: "92" }`, to say how far that person is.

@@ -16,9 +16,15 @@ export const genres = (m: any): string[] => (m.genres ?? []).map((g: any) => g.n
 export const demographics = (m: any): string[] => genres(m).filter((g) => DEMOGRAPHICS.includes(g));
 const kind = (m: any) => [TYPES[m.media_type], demographics(m)[0]].filter(Boolean).join(" · ") || undefined;
 
+const COUNTRIES: Record<string, string> = { ja: "JP", ko: "KR", zh: "CN" };
+/** What the app chooses the language of titles by. */
+export const named = (m: any) => ({
+  country: COUNTRIES[LANGUAGES[m.media_type] ?? ""],
+  titles: { english: m.alternative_titles?.en?.trim() || undefined, romanized: m.title, original: m.alternative_titles?.ja?.trim() || undefined },
+});
 export const item = (m: any, extra: Partial<V.SeriesItem> = {}): V.SeriesItem => ({
   id: String(m.id), title: title(m), originalTitle: originalTitle(m), otherTitles: names(m).filter((n) => n !== title(m)), cover: cover(m), subtitle: kind(m),
-  genres: genres(m), kind: TYPES[m.media_type], status: PUBLICATION[m.status], score: score(m), mature: isMature(m), ...extra,
+  genres: genres(m), kind: TYPES[m.media_type], status: PUBLICATION[m.status], score: score(m), mature: isMature(m), ...named(m), ...extra,
 });
 
 export function detailedItem(m: any): V.SeriesItem {

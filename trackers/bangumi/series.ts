@@ -7,7 +7,7 @@ import { unhtml, unique } from "../../shared/text";
 import { DAY, HOUR } from "../../shared/time";
 import { isEnglish } from "../../shared/words";
 import { AUDIENCES, GENRES, LANGUAGES, SITE, SOURCES, get, mature } from "./api";
-import { PUBLICATION, day, fact, facts, genreSearch, genres, isLatin, isVolume, kind, names, picture, portrait, readers, region, status, title, vocabulary } from "./mapping";
+import { PUBLICATION, day, fact, facts, genreSearch, genres, isLatin, isVolume, kind, named, names, picture, portrait, readers, region, status, title, vocabulary } from "./mapping";
 import { type Word, isWord, say } from "./texts";
 
 export const everyRelation = async (id: string, ctx: V.Context): Promise<any[]> => (await get(`subjects/${Number(id)}/subjects`, DAY, ctx)).filter((s: any) => s.type === 1);
@@ -107,7 +107,7 @@ export async function series(id: string, ctx: V.Context): Promise<V.SeriesForm> 
     names: ([["names_cn", [m.name_cn]], ["names_original", [m.name]], ["names_other", others]] as [Word, string[]][])
       .map(([word, list]) => ({ title: t(word), chips: unique(list).map((text) => ({ text })) })).filter((g) => g.chips.length),
     reading: from === "KR" || from === "CN" ? "vertical" : from ? "rightToLeft" : undefined,
-    mature: m.nsfw ?? false, warning: m.nsfw ? "R18" : undefined,
+    ...named(m), mature: m.nsfw ?? false, warning: m.nsfw ? "R18" : undefined,
 
     kind: { text: kind(m, ctx) }, audience: vocabulary(m, AUDIENCES).map((g) => ({ text: t(g), action: genreSearch(g) })),
     status: state && PUBLICATION[state], started: m.date?.slice(0, 4),

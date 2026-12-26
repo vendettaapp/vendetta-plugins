@@ -41,7 +41,7 @@ test("lists entries without novels", async () => {
   expect(page.cursor).toBe("5 100");
   expect(page.entries).toHaveLength(1);
   expect(page.entries[0]).toMatchObject({
-    item: { id: "9", title: "Frieren", genres: ["Adventure"], facets: { Type: "Manga", Publication: "Ongoing" } },
+    item: { id: "9", title: "Frieren", country: "JP", titles: { english: "Frieren", romanized: "Sousou no Frieren", original: "葬送のフリーレン" }, genres: ["Adventure"], facets: { Type: "Manga", Publication: "Ongoing" } },
     tracking: saved, readAt: "2026-02-01T00:00:00Z", addedAt: "2026-01-01T00:00:00Z",
   });
   expect(page.entries[0]!.item.otherTitles).toContain("Frieren at the Funeral");

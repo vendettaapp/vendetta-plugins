@@ -27,8 +27,11 @@ const originalTitle = (s: any): string | undefined => {
   const own = SPOKEN[s.type];
   return own && own !== "en" ? (s.associated ?? []).map((a: any) => unhtml(a.title)).find((n: string) => languageOf(n, own) === own) : undefined;
 };
+const COUNTRIES: Record<string, string> = { ja: "JP", ko: "KR", zh: "CN" };
+/** What the app chooses the language of titles by. The site doesn't say which of its names is in English. */
+export const named = (s: any) => ({ country: COUNTRIES[SPOKEN[s.type] ?? ""], titles: { original: originalTitle(s) } });
 export const item = (s: any, extra: Partial<V.SeriesItem> = {}): V.SeriesItem =>
-  ({ id: String(s.series_id), title: title(s), originalTitle: originalTitle(s), cover: image(s), subtitle: kind(s), genres: genres(s), kind: s.type, score: score(s), mature: isMature(s), ...extra });
+  ({ id: String(s.series_id), title: title(s), originalTitle: originalTitle(s), cover: image(s), subtitle: kind(s), genres: genres(s), kind: s.type, score: score(s), mature: isMature(s), ...named(s), ...extra });
 
 export function detailedItem(s: any): V.SeriesItem {
   const stats: V.Stat[] = [];

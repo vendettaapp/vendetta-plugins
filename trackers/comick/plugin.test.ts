@@ -27,7 +27,7 @@ test("lists entries", async () => {
   const { ctx } = site({ data: [entry], next_cursor: "n" });
   const page = await plugin.library!.list(null, ctx);
   expect(page.cursor).toBe("n");
-  expect(page.entries[0]).toMatchObject({ item: { id: "aB3dE5gH", title: "English Name", otherTitles: ["Romaji Name", "English Name"], subtitle: "Manhwa", chapter: "51", facets: { Type: "Manhwa", Publication: "Ongoing" } }, tracking: saved });
+  expect(page.entries[0]).toMatchObject({ item: { id: "aB3dE5gH", title: "English Name", country: "KR", titles: { english: "English Name" }, otherTitles: ["Romaji Name", "English Name"], subtitle: "Manhwa", chapter: "51", facets: { Type: "Manhwa", Publication: "Ongoing" } }, tracking: saved });
 });
 
 test("a missing entry is null, other failures are not", async () => {

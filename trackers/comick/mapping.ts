@@ -33,8 +33,18 @@ let genreNames = new Map<number, string>();
 const genresOf = (comic: any): string[] =>
   (comic.genres?.map((id: number) => genreNames.get(id)) ?? pageGenres(comic).map((g) => g.name)).filter(Boolean);
 
+const COUNTRIES = ["jp", "kr", "cn", "hk"];
+/** What the app chooses the language of titles by. Lists come without most names. */
+export function named(comic: any): Pick<V.SeriesItem, "titles" | "country"> {
+  const of = (test: (language: string) => boolean): string | undefined => (comic.md_titles ?? []).find((t: any) => t.lang && test(t.lang))?.title;
+  const own = ({ jp: "ja", kr: "ko", cn: "zh", hk: "zh" } as Record<string, string>)[comic.country];
+  return {
+    country: COUNTRIES.includes(comic.country) ? comic.country.toUpperCase() : undefined,
+    titles: { english: of((l) => l === "en") && title(comic), romanized: own && of((l) => l.startsWith(own) && /-(ro|latn)$/i.test(l)), original: own && of((l) => l.startsWith(own) && !/-(ro|latn)$/i.test(l)) },
+  };
+}
 export function item(comic: any, extra: Partial<V.SeriesItem> = {}): V.SeriesItem {
-  return { id: comic.hid ?? comic.slug, title: title(comic), cover: cover(comic), subtitle: kind(comic), genres: genresOf(comic), mature: isMature(comic), ...extra };
+  return { id: comic.hid ?? comic.slug, title: title(comic), cover: cover(comic), subtitle: kind(comic), genres: genresOf(comic), mature: isMature(comic), ...named(comic), ...extra };
 }
 
 export function detailedItem(comic: any): V.SeriesItem {

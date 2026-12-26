@@ -73,7 +73,7 @@ export async function page(ref: V.PageRef, ctx: V.Context): Promise<V.Page> {
     case "reviews":
       return { title: ref.title, sections: [{ id: "allReviews", placeholder: { type: "comments", layout: "reviews" }, endless: true }] };
     case "person":
-      return { title: ref.title, sections: [{ id: "person", placeholder: "grid", endless: true }] };
+      return { title: ref.title, sections: [{ id: "person", placeholder: "grid", endless: true }], follow: "person" };
     case "magazine":
       return { title: ref.title, sections: [{ id: "magazine", placeholder: "grid", endless: true }] };
   }

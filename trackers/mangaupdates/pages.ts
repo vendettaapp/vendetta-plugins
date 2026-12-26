@@ -1,6 +1,7 @@
 import type * as V from "../../sdk/vendetta";
 import { include } from "../../shared/filters";
 import { compact } from "../../shared/numbers";
+import { relationKind } from "../../shared/relations";
 import { unhtml, unique } from "../../shared/text";
 import { DAY, HOUR, date, thisYear } from "../../shared/time";
 import { type Found, ALL_TYPES, COUNTRIES, DEMOGRAPHICS, PAGE, ask, find, get, isMature, isNovel, lookUp, ofType, period, record, typeChips } from "./api";
@@ -97,7 +98,7 @@ export function page(ref: V.PageRef): V.Page {
     }
     case "person":
     case "publisher":
-      return { title: ref.title, sections: [{ id: ref.id, placeholder: "grid", endless: true }] };
+      return { title: ref.title, sections: [{ id: ref.id, placeholder: "grid", endless: true }], follow: ref.id === "person" ? "person" : undefined };
   }
   throw new Error(`MangaUpdates has no page called ${ref.id}`);
 }
@@ -211,14 +212,14 @@ export async function section(ref: V.PageRef, id: string, selected: Record<strin
     case "related": {
       const relations = related(await record(series, ctx));
       const relation = new Map(relations.map((r) => [r.related_series_id, r.relation_type]));
-      const items = (await lookUp([...relation.keys()].slice(0, 24), ctx)).map((s) => item(s, { relation: relation.get(s.series_id) }));
+      const items = (await lookUp([...relation.keys()].slice(0, 24), ctx)).map((s) => item(s, { relation: relation.get(s.series_id), relationKind: relationKind(relation.get(s.series_id)) }));
       return items.length ? { component: { type: "series", items } } : nothing("Nothing to Show", "book");
     }
     case "recommended":
     case "alike": {
       const chosen = suggestions(await record(series, ctx))[name].slice(0, 12);
       const votes = new Map(chosen.map((r) => [r.series_id, r.weight]));
-      const items = (await lookUp([...votes.keys()], ctx)).map((s) => item(s, { note: name === "recommended" && votes.get(s.series_id) ? `${votes.get(s.series_id)} votes` : undefined }));
+      const items = (await lookUp([...votes.keys()], ctx)).map((s) => item(s, name === "recommended" && votes.get(s.series_id) ? { note: `${votes.get(s.series_id)} votes`, votes: votes.get(s.series_id) } : {}));
       return items.length ? { component: { type: "series", items } } : nothing("Nothing to Show", "book");
     }
   }

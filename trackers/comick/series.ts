@@ -3,10 +3,11 @@ import { API, SITE } from "../../shared/comick";
 import { include } from "../../shared/filters";
 import { language, namesByLanguage } from "../../shared/links";
 import { compact, scoreCounts } from "../../shared/numbers";
+import { relationKind } from "../../shared/relations";
 import { HOUR, isoTime } from "../../shared/time";
 import { DEMOGRAPHICS, ORIGINS, PUBLICATION, allowed, comic, isMature, pageGenres } from "./api";
 import { groupPage } from "./groups";
-import { cover, image, item, learnGenres, review, title } from "./mapping";
+import { cover, image, item, learnGenres, named, review, title } from "./mapping";
 import { linkRows } from "./sites";
 
 export async function covers(id: string, ctx: V.Context): Promise<V.Cover[]> {
@@ -79,7 +80,7 @@ export async function series(id: string, ctx: V.Context): Promise<V.SeriesForm> 
     id: c.hid, title: name, altTitles: alternatives, authors: (data.authors ?? []).map((a: any) => a.name), cover: cover(c), url,
     otherTitle: data.display_titles?.supporting ?? alternatives[0], names: namesByLanguage((c.md_titles ?? []).map((t: any) => [t.lang, t.title]), c.iso639_1),
     reading: c.country === "jp" ? "rightToLeft" : ["kr", "cn"].includes(c.country) ? "vertical" : undefined,
-    mature: isMature(c), warning: c.content_rating === "safe" ? undefined : c.content_rating,
+    ...named(c), mature: isMature(c), warning: c.content_rating === "safe" ? undefined : c.content_rating,
 
     kind: ORIGINS[c.country] ? { text: ORIGINS[c.country]! } : undefined, audience: DEMOGRAPHICS[c.demographic] ? [{ text: DEMOGRAPHICS[c.demographic]! }] : [],
     status: PUBLICATION[c.status], started: c.year ? String(c.year) : undefined, ended: c.to_year ? String(c.to_year) : undefined,
@@ -100,8 +101,8 @@ export async function series(id: string, ctx: V.Context): Promise<V.SeriesForm> 
       { label: "Publishers", chips: (c.publishers ?? []).slice(0, 6).map((p: any): V.Chip => ({ text: p.title, action: { type: "openPage", page: { id: "publisher", title: p.title, params: { slug: p.slug } } } })) },
     ],
     chapters: data.langList?.length ? data.langList : undefined,
-    related: related.map((r: any) => item(r.relate_to, { subtitle: r.md_relates?.name })),
-    recommended: similar.map((r: any) => item(r.relates, { subtitle: `${compact(r.total)} votes` })),
+    related: related.map((r: any) => item(r.relate_to, { subtitle: r.md_relates?.name, relationKind: relationKind(r.md_relates?.name) })),
+    recommended: similar.map((r: any) => item(r.relates, { subtitle: `${compact(r.total)} votes`, votes: r.total })),
     reviews: reviews.map((r: any) => review(r)),
   };
 }

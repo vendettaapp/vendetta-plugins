@@ -23,15 +23,27 @@ const kind = (m: Item) => [TYPES[m.subtype], demographics(m)[0]].filter(Boolean)
 export const year = (day?: string | null) => day?.slice(0, 4);
 export const score = (m: Item) => (m.averageRating ? `${Math.round(Number(m.averageRating))}%` : undefined);
 
+const COUNTRIES: Record<string, string> = { ja: "JP", ko: "KR", zh: "CN" };
+/** What the app chooses the language of titles by. */
+export function named(m: Item): Required<Pick<V.SeriesItem, "titles">> & Pick<V.SeriesItem, "country"> {
+  const own = LANGUAGES[m.subtype];
+  const find = (fits: (language: string) => boolean) => Object.entries<string>(m.titles ?? {}).find(([code, t]) => t && own !== "en" && fits(languageOf(code)))?.[1];
+  return {
+    country: COUNTRIES[own ?? ""],
+    titles: {
+      english: m.titles?.en || m.titles?.en_us || undefined, romanized: find((l) => l === `${own}-Latn`),
+      original: find((l) => l.split("-")[0] === own && !l.endsWith("Latn")),
+    },
+  };
+}
 /** The name in the language it was made in, when that isn't already the title. */
 export function originalTitle(m: Item): string | undefined {
-  const own = LANGUAGES[m.subtype];
-  const found = Object.entries<string>(m.titles ?? {}).find(([code, t]) => t && own !== "en" && languageOf(code).split("-")[0] === own && !languageOf(code).endsWith("Latn"))?.[1];
-  return found && found.toLowerCase() !== title(m).toLowerCase() ? found : undefined;
+  const { original } = named(m).titles;
+  return original?.toLowerCase() !== title(m).toLowerCase() ? original : undefined;
 }
 
 export const item = (m: Item, extra: Partial<V.SeriesItem> = {}): V.SeriesItem => ({
-  id: m.id, title: title(m), originalTitle: originalTitle(m), cover: image(m.posterImage), subtitle: kind(m), genres: genres(m), kind: TYPES[m.subtype], status: PUBLICATION[m.status], score: score(m), mature: m.ageRating === "R18", ...extra,
+  id: m.id, title: title(m), originalTitle: originalTitle(m), cover: image(m.posterImage), subtitle: kind(m), genres: genres(m), kind: TYPES[m.subtype], status: PUBLICATION[m.status], score: score(m), mature: m.ageRating === "R18", ...named(m), ...extra,
 });
 export function detailedItem(m: Item): V.SeriesItem {
   const stats: V.Stat[] = [];

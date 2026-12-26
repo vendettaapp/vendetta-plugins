@@ -1,4 +1,5 @@
 import type * as V from "../../sdk/vendetta";
+import { flag } from "../../shared/links";
 import { plain, unique } from "../../shared/text";
 import { DEMOGRAPHICS, STATUSES, TYPES, isMature } from "./api";
 
@@ -22,9 +23,19 @@ const kind = (s: any): string | undefined =>
   [TYPES[s.type], (s.tags ?? []).find(isDemographic)?.name].filter(Boolean).join(" · ") || undefined;
 export const year = (day?: string | null) => day?.slice(0, 4);
 
+/** What the app chooses the language of titles by. */
+export const named = (s: any) => {
+  const of = (language: string): string | undefined => {
+    const all = (s.titles ?? []).filter((t: any) => t.language === language);
+    return (all.find((t: any) => t.is_primary) ?? all[0])?.title;
+  };
+  // Entries of a library come without it.
+  const own: string | undefined = s.original_language ?? s.titles?.find((t: any) => t.traits?.includes("native"))?.language;
+  return { country: flag(own), titles: { english: of("en"), romanized: own && of(`${own}-Latn`), original: own && of(own) } };
+};
 export const item = (s: any, ctx: V.Context, extra: Partial<V.SeriesItem> = {}): V.SeriesItem => ({
   id: String(s.id), title: title(s, ctx), cover: image(s.cover), subtitle: kind(s), genres: genres(s), kind: TYPES[s.type],
-  status: s.status in STATUSES ? s.status : undefined, score: s.rating ? String(Math.round(s.rating)) : undefined, mature: isMature(s), ...extra,
+  status: s.status in STATUSES ? s.status : undefined, score: s.rating ? String(Math.round(s.rating)) : undefined, mature: isMature(s), ...named(s), ...extra,
 });
 /** How many places it went up in a week. */
 export function climbed(s: any, within: "global" | "type"): number | undefined {

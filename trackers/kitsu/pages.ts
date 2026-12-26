@@ -84,7 +84,7 @@ export function page(ref: V.PageRef): V.Page {
     case "reactions":
       return { title: ref.title, sections: [{ id: "allReactions", placeholder: { type: "comments", layout: "reviews" }, endless: true }] };
     case "person":
-      return { title: ref.title, sections: [{ id: "person", placeholder: "grid", endless: true }] };
+      return { title: ref.title, sections: [{ id: "person", placeholder: "grid", endless: true }], follow: "person" };
   }
   throw new Error(`Kitsu has no page called ${ref.id}`);
 }

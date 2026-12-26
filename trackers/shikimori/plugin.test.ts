@@ -31,7 +31,7 @@ test("lists entries without novels, only as the reader", async () => {
   expect(calls[0].body.query).toContain("page:2");
   expect(page.entries).toHaveLength(1);
   expect(page.entries[0]).toMatchObject({
-    item: { id: "126287", title: "Провожающая в последний путь Фрирен", genres: ["Сёнен"], facets: { Type: "Манга", Статус: "Онгоинг" } },
+    item: { id: "126287", title: "Провожающая в последний путь Фрирен", country: "JP", titles: { english: "Frieren", romanized: "Sousou no Frieren", original: "葬送のフリーレン" }, genres: ["Сёнен"], facets: { Type: "Манга", Статус: "Онгоинг" } },
     tracking: saved, updatedAt: "2026-02-01T00:00:00.000Z", addedAt: "2026-01-01T00:00:00.000Z",
   });
   expect(page.entries[0]!.item.otherTitles).toEqual(["Sousou no Frieren", "Frieren", "葬送のフリーレン", "Frieren at the Funeral"]);

@@ -39,7 +39,7 @@ test("lists entries without novels, also when a page is gone", async () => {
   expect(page.cursor).toBe("50 reader one");
   expect(page.entries.map((e) => e.item.id)).toEqual(["305429", "3"]);
   expect(page.entries[0]).toMatchObject({
-    item: { title: "葬送的芙莉莲", kind: "日漫", chapter: "140", genres: ["少年", "奇幻"], facets: { Type: "日漫", 状态: "连载中" } }, tracking: saved, updatedAt: "2026-02-01T00:00:00.000Z",
+    item: { title: "葬送的芙莉莲", kind: "日漫", country: "JP", titles: { english: "Frieren: Beyond Journey's End", romanized: undefined, original: "葬送のフリーレン" }, chapter: "140", genres: ["少年", "奇幻"], facets: { Type: "日漫", 状态: "连载中" } }, tracking: saved, updatedAt: "2026-02-01T00:00:00.000Z",
   });
   expect(page.entries[0]!.item.otherTitles).toEqual(["葬送のフリーレン", "Frieren: Beyond Journey's End", "葬送者芙莉莲", "Sousou no Frieren"]);
   expect(calls.some((c) => c.path === "subjects/1")).toBe(false);

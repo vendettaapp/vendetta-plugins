@@ -4,10 +4,11 @@ import { label } from "../../shared/library";
 import { type Link, TRACKERS, linkRows, namesByLanguage } from "../../shared/links";
 import { optional } from "../../shared/missing";
 import { sum } from "../../shared/numbers";
+import { relationKind } from "../../shared/relations";
 import { unhtml, unique } from "../../shared/text";
 import { DAY, HOUR } from "../../shared/time";
 import { type Answer, DEMOGRAPHICS, GENRES, type Item, MATURE_CATEGORIES, PUBLICATION, type Query, TYPES, allowed, batch, find, get, mature } from "./api";
-import { LANGUAGES, cast, castOf, genres, image, item, languageOf, originalTitle, reactionsTo, score, title, voted, year } from "./mapping";
+import { LANGUAGES, cast, castOf, genres, image, item, languageOf, named, originalTitle, reactionsTo, score, title, voted, year } from "./mapping";
 
 const RELATIONS: Record<string, string> = {
   sequel: "Sequel", prequel: "Prequel", alternative_setting: "Alternative setting", alternative_version: "Alternative version", side_story: "Side story",
@@ -95,7 +96,7 @@ export async function series(id: string, ctx: V.Context): Promise<V.SeriesForm> 
     id: m.id, title: name, altTitles: alternatives, authors: unique<string>([...authors, ...artists].map((s) => s.person.name)), cover: image(m.posterImage, "large"), art: image(m.coverImage, "large"), url,
     otherTitle: originalTitle(m) ?? alternatives.find((t) => t === m.canonicalTitle), names: namesByLanguage(names, own),
     reading: own === "ja" ? "rightToLeft" : own === "ko" || own === "zh" ? "vertical" : undefined,
-    mature: m.ageRating === "R18", warning: m.ageRating === "R18" ? "adult" : undefined,
+    ...named(m), mature: m.ageRating === "R18", warning: m.ageRating === "R18" ? "adult" : undefined,
 
     kind: TYPES[m.subtype] ? { text: TYPES[m.subtype]! } : undefined,
     audience: fine.filter((c) => DEMOGRAPHICS.includes(c.title)).map((c) => ({ text: c.title, action: search({ demographic: { type: "select", value: c.slug } }) })),
@@ -111,7 +112,7 @@ export async function series(id: string, ctx: V.Context): Promise<V.SeriesForm> 
     genres: genres(m), tags,
     details: [{ label: "Magazine", value: m.serialization || undefined }, { label: "Age rating", value: [m.ageRating, m.ageRatingGuide].filter(Boolean).join(" · ") || undefined }],
     characters: faces.slice(0, 10), links,
-    related: relatives.map((r) => item(r, { relation: RELATIONS[role.get(r.id)] ?? "Related" })),
+    related: relatives.map((r) => item(r, { relation: RELATIONS[role.get(r.id)] ?? "Related", relationKind: relationKind(role.get(r.id)) })),
     alike: similar.map((a) => item(a)),
 
     extras, above: [],

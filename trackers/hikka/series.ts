@@ -3,11 +3,12 @@ import { label } from "../../shared/library";
 import { type Link, TRACKERS, linkRows, namesByLanguage } from "../../shared/links";
 import { optional } from "../../shared/missing";
 import { compact, sum } from "../../shared/numbers";
+import { relationKind } from "../../shared/relations";
 import { unique } from "../../shared/text";
 import { DAY, HOUR, isoTime } from "../../shared/time";
 import { isEnglish } from "../../shared/words";
 import { MATURE, PUBLICATION, SITE, allowed, get, info, isMature, mature, remembered } from "./api";
-import { byReaders, collection, demographic, genreChip, genres, inLists, item, nameOf, open, otherTitle, review, scores, synopsis, title, titles, typeOf, when } from "./mapping";
+import { byReaders, collection, demographic, genreChip, genres, inLists, item, language, nameOf, named, open, otherTitle, review, scores, synopsis, title, titles, typeOf, when } from "./mapping";
 import { type Text, counted, t, translated } from "./texts";
 
 /** How it is called from either side. */
@@ -23,9 +24,6 @@ export function relation(list: any[], slug: string, other: string): Text {
   }
   return "universe";
 }
-
-/** One-shots and doujinshi can come from anywhere, which only the letters of their name tell. */
-const own = (m: any): string => (m.media_type === "manhwa" || /[가-힣]/.test(m.title_native ?? "") ? "ko" : m.media_type === "manhua" ? "zh" : "ja");
 
 function links(m: any, ctx: V.Context): V.MetadataRow[] {
   const all: Link[] = (m.external ?? []).map(({ url, text, type }: any): Link => {
@@ -64,7 +62,7 @@ export async function series(id: string, ctx: V.Context): Promise<V.SeriesForm> 
   const name = title(m, ctx);
   const url = `${SITE}/manga/${path}`;
   const alternatives = titles(m).filter((other) => other.toLowerCase() !== name.toLowerCase());
-  const language = own(m);
+  const own = language(m);
 
   const counts = scores(m);
   const isScored = counts.some((c) => c.count);
@@ -104,17 +102,17 @@ export async function series(id: string, ctx: V.Context): Promise<V.SeriesForm> 
     otherTitle: otherTitle(m, ctx),
     names: namesByLanguage(
       [
-        [language, m.title_native],
+        [own, m.title_native],
         // Only another name when it isn't the English one again.
-        [`${language}-Latn`, m.title_original === m.title_en ? null : m.title_original],
+        [`${own}-Latn`, m.title_original === m.title_en ? null : m.title_original],
         ["en", m.title_en],
         ["uk", m.title_ua],
         ...(m.synonyms ?? []).map((other: string): [string | null, string] => [/[а-яіїєґ]/i.test(other) ? "uk" : null, other]),
       ],
-      language,
+      own,
     ).map((group) => ({ ...group, title: translated(group.title!, ctx) })),
-    reading: language === "ja" ? "rightToLeft" : "vertical",
-    mature: isMature(m), warning: isMature(m) ? t("adult", ctx) : undefined,
+    reading: own === "ja" ? "rightToLeft" : "vertical",
+    ...named(m), mature: isMature(m), warning: isMature(m) ? t("adult", ctx) : undefined,
 
     kind: typeOf(m, ctx) ? { text: typeOf(m, ctx) } : undefined, audience: demographic(m, ctx) ? [{ text: demographic(m, ctx)! }] : [],
     status: PUBLICATION[m.status], started: isoTime(m.start_date)?.slice(0, 4) ?? (m.year ? String(m.year) : undefined), ended: isoTime(m.end_date)?.slice(0, 4),
@@ -133,7 +131,10 @@ export async function series(id: string, ctx: V.Context): Promise<V.SeriesForm> 
       { label: t("translation", ctx), value: m.translated_ua ? t("translated", ctx) : undefined },
     ],
     characters: cast, links: sites,
-    related: related.map((r: any) => item(r, ctx, { subtitle: when(r, ctx), relation: t(relation(franchise.relations, m.slug, r.slug), ctx) })),
+    related: related.map((r: any) => {
+      const how = relation(franchise.relations, m.slug, r.slug);
+      return item(r, ctx, { subtitle: when(r, ctx), relation: t(how, ctx), relationKind: relationKind(how) });
+    }),
     reviews: opinions,
 
     extras,

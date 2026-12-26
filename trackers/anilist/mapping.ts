@@ -11,8 +11,13 @@ export const type = (m: any): string | undefined => (m.format === "ONE_SHOT" ? "
 const kind = (m: any): string => [type(m), demographics(m)[0]].filter(Boolean).join(" · ");
 export const genres = (m: any): string[] => [...demographics(m), ...(m.genres ?? [])];
 
+/** What the app chooses the language of titles by. */
+export const named = (m: any) => ({
+  country: m.countryOfOrigin ?? undefined,
+  titles: { english: m.title.english ?? undefined, romanized: m.title.romaji ?? undefined, original: m.title.native ?? undefined },
+});
 export const item = (m: any, extra: Partial<V.SeriesItem> = {}): V.SeriesItem =>
-  ({ id: String(m.id), title: title(m), cover: cover(m), subtitle: kind(m) || undefined, genres: genres(m), mature: !!m.isAdult, ...extra });
+  ({ id: String(m.id), title: title(m), cover: cover(m), subtitle: kind(m) || undefined, genres: genres(m), mature: !!m.isAdult, ...named(m), ...extra });
 
 export function detailedItem(m: any): V.SeriesItem {
   const stats: V.Stat[] = [];

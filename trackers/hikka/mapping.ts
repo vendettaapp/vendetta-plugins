@@ -25,6 +25,13 @@ const kind = (m: any, ctx: V.Context): string => [typeOf(m, ctx), demographic(m,
 /** Below covers, as on hikka.io. */
 export const when = (m: any, ctx: V.Context): string => [m.year, typeOf(m, ctx)].filter(Boolean).join(" · ");
 export const status = (m: any, ctx: V.Context): string => (STATUSES.includes(m.status) ? t(m.status, ctx) : "");
+/** One-shots and doujinshi can come from anywhere, which only the letters of their name tell. */
+export const language = (m: any): "ko" | "zh" | "ja" => (m.media_type === "manhwa" || /[가-힣]/.test(m.title_native ?? "") ? "ko" : m.media_type === "manhua" ? "zh" : "ja");
+/** What the app chooses the language of titles by. */
+export const named = (m: any) => ({
+  country: { ko: "KR", zh: "CN", ja: "JP" }[language(m)],
+  titles: { english: m.title_en || undefined, romanized: m.title_original || undefined, original: m.title_native || undefined },
+});
 export const item = (m: any, ctx: V.Context, extra: Partial<V.SeriesItem> = {}): V.SeriesItem => ({
   id: m.slug,
   title: title(m, ctx),
@@ -37,6 +44,7 @@ export const item = (m: any, ctx: V.Context, extra: Partial<V.SeriesItem> = {}):
   kind: typeOf(m, ctx),
   status: PUBLICATION[m.status],
   score: m.score ? m.score.toFixed(2) : undefined,
+  ...named(m),
   ...extra,
 });
 

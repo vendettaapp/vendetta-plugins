@@ -141,7 +141,7 @@ export async function page(ref: V.PageRef, ctx: V.Context): Promise<V.Page> {
       };
     case "person":
     case "publisher":
-      return { title: ref.title, sections: [{ id: ref.id, placeholder: "grid" }] };
+      return { title: ref.title, sections: [{ id: ref.id, placeholder: "grid" }], follow: ref.id === "person" ? "person" : undefined };
     case "group":
       return { title: ref.title, sections: groupSections };
     case "lists":

@@ -39,7 +39,7 @@ test("the list has everything that the site keeps, and no novels", async () => {
   const page = await plugin.library.list(null, ctx);
   expect(page.cursor).toBe("500");
   expect(page.entries).toHaveLength(1);
-  expect(page.entries[0]).toMatchObject({ item: { id: "1", title: "Frieren: Beyond Journey's End", facets: { Type: "Manga", Publication: "Ongoing" } }, tracking: kept });
+  expect(page.entries[0]).toMatchObject({ item: { id: "1", title: "Frieren: Beyond Journey's End", country: "JP", titles: { english: "Frieren: Beyond Journey's End", romanized: "Sousou no Frieren", original: "葬送のフリーレン" }, facets: { Type: "Manga", Publication: "Ongoing" } }, tracking: kept });
   // Without asking for each by its name, the site leaves out notes and dates. What is for adults is in someone's own list too.
   expect(calls[0]!.query.fields).toContain("comments");
   expect(calls[0]!.query.nsfw).toBe(true);
@@ -85,8 +85,8 @@ test("a series", async () => {
     title: "Frieren: Beyond Journey's End", otherTitle: "葬送のフリーレン", flag: "JP", description: "An elf.", authors: ["Kanehito Yamada", "Tsukasa Abe"], score: { value: "8.70", votes: 5 },
     status: "releasing", started: "2020", audience: [{ text: "Shounen" }], tags: [{ text: "Adventure" }], writers: [{ name: "Kanehito Yamada" }], artists: [{ name: "Tsukasa Abe" }],
   });
-  expect(form.related!.map((r) => [r.id, r.relation])).toEqual([["2", "Side story"]]);
-  expect(form.recommended!.map((r) => [r.id, r.note])).toEqual([["4", "7 readers"]]);
+  expect(form.related!.map((r) => [r.id, r.relation, r.relationKind])).toEqual([["2", "Side story", "sideStory"]]);
+  expect(form.recommended!.map((r) => [r.id, r.note, r.votes])).toEqual([["4", "7 readers", 7]]);
   expect(plugin.series("1", site({ "/manga/1": manga(1, { media_type: "novel" }) }).ctx)).rejects.toThrow("Novels");
 });
 

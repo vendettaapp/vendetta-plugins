@@ -58,7 +58,7 @@ export function page(ref: V.PageRef): V.Page {
     case "reviews":
       return { title: ref.title, sections: [{ id: "allReviews", placeholder: { type: "comments", layout: "reviews" } }] };
     case "person":
-      return { title: ref.title, sections: [{ id: "person", placeholder: "grid" }] };
+      return { title: ref.title, sections: [{ id: "person", placeholder: "grid" }], follow: "person" };
   }
   throw new Error(`AniList has no page called ${ref.id}`);
 }

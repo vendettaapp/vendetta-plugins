@@ -8,7 +8,7 @@ import { hideSpoilers, plain, unhtml, unique } from "../../shared/text";
 import { DAY, HOUR } from "../../shared/time";
 import { OTHER_TYPES, PERIODS, get, isFine, isMature, isNovel, record } from "./api";
 import { SPOKEN, bareName, languageOf, readDescription } from "./description";
-import { demographics, genres, image, longReviews, place, publication, score, thumbnail, title } from "./mapping";
+import { demographics, genres, image, longReviews, named, place, publication, score, thumbnail, title } from "./mapping";
 
 export const related = (s: any): any[] => (s.related_series ?? []).filter((r: any) => r.related_series_id && !isNovel(r.related_series_name));
 export function suggestions(s: any): { recommended: any[]; alike: any[] } {
@@ -54,7 +54,7 @@ export async function series(id: string, ctx: V.Context): Promise<V.SeriesForm> 
     url: s.url ?? `https://www.mangaupdates.com/series/${s.series_id.toString(36).padStart(7, "0")}`,
     otherTitle: names.find(([l]) => l && l === own)?.[1] ?? alternatives[0], names: namesByLanguage(names, own),
     reading: own === "ja" ? "rightToLeft" : own === "ko" || own === "zh" ? "vertical" : undefined,
-    mature: isMature(s),
+    ...named(s), mature: isMature(s),
 
     kind: s.type ? { text: s.type, icon: "book" } : undefined, audience: demographics(s).map((d) => ({ text: d })),
     status: publication(s.status), started: s.year ? String(s.year) : undefined, latestChapter: label(s.latest_chapter) ?? undefined, licensed: s.licensed ?? false,

@@ -75,7 +75,7 @@ export function page(ref: V.PageRef, ctx: V.Context): V.Page {
       };
     }
     case "person":
-      return { title: ref.title, sections: [{ id: "person", placeholder: "grid", endless: true }] };
+      return { title: ref.title, sections: [{ id: "person", placeholder: "grid", endless: true }], follow: "person" };
     case "franchise":
       return { title: ref.title, sections: [{ id: "franchise", placeholder: "grid", endless: true }] };
   }

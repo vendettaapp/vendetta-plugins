@@ -149,7 +149,7 @@ export async function page(ref: V.PageRef, ctx: V.Context): Promise<V.Page> {
       };
     case "person":
     case "stack":
-      return { title: ref.title, sections: [{ id: ref.id, placeholder: "grid", endless: true }] };
+      return { title: ref.title, sections: [{ id: ref.id, placeholder: "grid", endless: true }], follow: ref.id === "person" ? "person" : undefined };
   }
   throw new Error(`MangaBaka has no page called ${ref.id}`);
 }

@@ -4,10 +4,11 @@ import { label } from "../../shared/library";
 import { type Link, TRACKERS, favicon, flag, language, linkGroups, namesByLanguage } from "../../shared/links";
 import { optional } from "../../shared/missing";
 import { compact } from "../../shared/numbers";
+import { relationKind } from "../../shared/relations";
 import { unhtml, unique } from "../../shared/text";
 import { DAY, HOUR, date } from "../../shared/time";
 import { COUNTRIES, MATURE_TAGS, STATUSES, TYPES, allowed, get, isMature, mature, ratings } from "./api";
-import { categoryOf, genres, image, isDemographic, isGenre, item, stackItem, title, typePage, year } from "./mapping";
+import { categoryOf, genres, image, isDemographic, isGenre, item, named, stackItem, title, typePage, year } from "./mapping";
 
 interface Edition { id: string; title: string; publisher?: string; volumes: number }
 
@@ -82,13 +83,13 @@ export async function series(id: string, ctx: V.Context): Promise<V.SeriesForm> 
   const ok = allowed(ctx);
   const name = title(s, ctx);
   const url: string = s.canonical_url;
-  const named = (test: (t: any) => boolean): string[] => (s.titles ?? []).filter(test).map((t: any) => t.title);
+  const those = (test: (t: any) => boolean): string[] => (s.titles ?? []).filter(test).map((t: any) => t.title);
   // The original names first, then English ones, then the rest.
   const seen = new Set([name.toLowerCase()]);
   const isFrom = (t: any, ending = "") => t.language === `${s.original_language}${ending}`;
   const alternatives = [
-    ...named((t) => isFrom(t) && t.is_primary), ...named((t) => isFrom(t)), ...named((t) => isFrom(t, "-Latn")),
-    ...named((t) => t.language === "en"), ...named((t) => t.is_primary), ...named(() => true),
+    ...those((t) => isFrom(t) && t.is_primary), ...those((t) => isFrom(t)), ...those((t) => isFrom(t, "-Latn")),
+    ...those((t) => t.language === "en"), ...those((t) => t.is_primary), ...those(() => true),
   ].filter((t) => !seen.has(t.toLowerCase()) && seen.add(t.toLowerCase()));
 
   const buttons: V.ActionButton[] = [];
@@ -159,7 +160,7 @@ export async function series(id: string, ctx: V.Context): Promise<V.SeriesForm> 
     id: String(s.id), title: name, altTitles: alternatives, authors: unique<string>([...(s.authors ?? []), ...(s.artists ?? [])]), cover: image(s.cover, 480), url,
     otherTitle: alternatives[0], flag: flag(s.original_language), names: namesByLanguage((s.titles ?? []).map((t: any) => [t.language, t.title]), s.original_language),
     reading: s.type === "manga" ? "rightToLeft" : ["manhwa", "manhua"].includes(s.type) ? "vertical" : undefined,
-    mature: isMature(s), warning: s.content_rating && s.content_rating !== "safe" ? s.content_rating[0].toUpperCase() + s.content_rating.slice(1) : undefined,
+    ...named(s), mature: isMature(s), warning: s.content_rating && s.content_rating !== "safe" ? s.content_rating[0].toUpperCase() + s.content_rating.slice(1) : undefined,
 
     kind: TYPES[s.type] ? { text: TYPES[s.type]!, action: s.type in COUNTRIES ? typePage(s.type) : undefined } : undefined,
     // The tags have the ones to open.
@@ -171,8 +172,8 @@ export async function series(id: string, ctx: V.Context): Promise<V.SeriesForm> 
     ratings: [...own, ...scores],
     description: s.description ? unhtml(s.description) : undefined,
     genres: genres(s), tagGroups: tags, linkGroups: sites,
-    related: related.map((r) => item(r.series, ctx, { note: RELATIONS[r.relation_type] ?? "Related" })),
-    recommended: liked.map((r) => item(r.series, ctx, { note: `${compact(r.shared_users)} readers` })),
+    related: related.map((r) => item(r.series, ctx, { note: RELATIONS[r.relation_type] ?? "Related", relationKind: relationKind(r.relation_type) })),
+    recommended: liked.map((r) => item(r.series, ctx, { note: `${compact(r.shared_users)} readers`, votes: r.shared_users })),
     alike: similar.filter((r) => ok(r.series) && !known.has(r.series.id)).slice(0, 16).map((r) => item(r.series, ctx, r.shared_tags_total ? { note: `${r.shared_tags_total} shared tags` } : {})),
 
     extras,

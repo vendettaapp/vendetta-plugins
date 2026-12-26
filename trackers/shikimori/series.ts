@@ -4,11 +4,12 @@ import { label } from "../../shared/library";
 import { type Link, linkRows } from "../../shared/links";
 import { optional } from "../../shared/missing";
 import { scoreCounts, sum } from "../../shared/numbers";
+import { relationKind } from "../../shared/relations";
 import { unique } from "../../shared/text";
 import { DAY, HOUR } from "../../shared/time";
 import { isEnglish } from "../../shared/words";
 import { ITEM, PUBLICATION, allowed, ask, isComic, rest } from "./api";
-import { bbcode, cover, item, kind, named, names, original, title } from "./mapping";
+import { bbcode, cover, item, kind, named, names, original, spelled, title } from "./mapping";
 import { type Word, say } from "./texts";
 
 const SERIES = `${ITEM} malId url description licenseNameRu franchise volumes licensors releasedOn{year}
@@ -46,8 +47,7 @@ export const record = async (id: number, ctx: V.Context): Promise<any> => {
 export const RELATIONS = ["parent_story", "prequel", "sequel", "side_story", "spin_off", "full_story", "summary", "alternative_version", "alternative_setting", "adaptation", "character", "other"];
 export const related = (m: any, ctx: V.Context): any[] => (m.related ?? []).filter((r: any) => allowed(ctx)(r.manga));
 export const relatedItem = (r: any, ctx: V.Context): V.SeriesItem =>
-  item(r.manga, ctx, { relation: say(ctx)(RELATIONS.includes(r.relationKind) ? (`rel_${r.relationKind}` as Word) : "rel_other"), subtitle: [kind(r.manga, ctx), r.manga.airedOn?.year].filter(Boolean).join(" · ") });
-const COUNTRIES: Record<string, string> = { manga: "JP", manhwa: "KR", manhua: "CN" };
+  item(r.manga, ctx, { relationKind: relationKind(r.relationKind), relation: say(ctx)(RELATIONS.includes(r.relationKind) ? (`rel_${r.relationKind}` as Word) : "rel_other"), subtitle: [kind(r.manga, ctx), r.manga.airedOn?.year].filter(Boolean).join(" · ") });
 const LISTED: Record<string, V.TrackingStatus> = { planned: "planned", watching: "reading", rewatching: "rereading", completed: "completed", on_hold: "onHold", dropped: "dropped" };
 
 export async function series(address: string, ctx: V.Context): Promise<V.SeriesForm> {
@@ -87,10 +87,10 @@ export async function series(address: string, ctx: V.Context): Promise<V.SeriesF
   return {
     language: isEnglish(ctx) ? "en" : "ru",
     id: String(m.id), title: name, altTitles: alternatives, authors: unique<string>([...authors, ...artists].map((r) => named(r.person, ctx))), cover: cover(m), url: m.url,
-    otherTitle: original(m, ctx), flag: COUNTRIES[m.kind],
+    otherTitle: original(m, ctx), flag: spelled(m).country,
     names: groups.map(([word, list]) => ({ title: t(word), chips: unique<string>(list.map((n) => n?.trim())).map((text) => ({ text })) })).filter((g) => g.chips.length),
     reading: m.kind === "manhwa" || m.kind === "manhua" ? "vertical" : "rightToLeft",
-    mature: m.isCensored ?? false, warning: m.isCensored ? t("adult") : undefined,
+    ...spelled(m), mature: m.isCensored ?? false, warning: m.isCensored ? t("adult") : undefined,
 
     kind: kind(m, ctx) ? { text: kind(m, ctx)! } : undefined, highlights: ofKind("demographic"),
     status: PUBLICATION[m.status], started: m.airedOn?.year ? String(m.airedOn.year) : undefined, ended: m.releasedOn?.year ? String(m.releasedOn.year) : undefined,

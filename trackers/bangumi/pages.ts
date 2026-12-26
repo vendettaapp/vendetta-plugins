@@ -58,7 +58,7 @@ export function page(ref: V.PageRef, ctx: V.Context): V.Page {
     case "latest":
       return { title: t("latest"), sections: [{ id: "allLatest", placeholder: "grid", endless: true }] };
     case "person":
-      return { title: ref.title, sections: [{ id: "person", placeholder: "grid", endless: true }] };
+      return { title: ref.title, sections: [{ id: "person", placeholder: "grid", endless: true }], follow: "person" };
   }
   throw new Error(`Bangumi has no page called ${ref.id}`);
 }
@@ -74,6 +74,10 @@ async function releases(cursor: string | null, ctx: V.Context): Promise<{ items:
   const isEnd = !found.total && cursor !== null;
   return { items, cursor: isEnd ? null : next < found.total ? `${month} ${next}` : `${new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 7)} 0` };
 }
+
+const KINDS: Record<string, V.RelationKind> = {
+  前传: "prequel", 续集: "sequel", 番外篇: "sideStory", 主线故事: "parent", 衍生: "spinOff", 不同世界观: "alternative", 不同版本: "alternative", 不同演绎: "alternative",
+};
 
 /** Works of a person that aren't volumes of something. */
 const works = async (id: string, ctx: V.Context): Promise<any[]> => {
@@ -132,7 +136,7 @@ export async function section(ref: V.PageRef, id: string, selected: Record<strin
       const order = unique(all.map((s) => s.relation as string));
       const items = (await details(all.slice(0, 24).map((s) => s.id), ctx)).filter(ok).map((m) => {
         const relation = how.get(m.id) ?? "";
-        return { relation, item: row(m, ctx, { relation: isWord(relation) ? t(relation) : isEnglish(ctx) ? t("其他") : relation }) };
+        return { relation, item: row(m, ctx, { relationKind: KINDS[relation] ?? "other", relation: isWord(relation) ? t(relation) : isEnglish(ctx) ? t("其他") : relation }) };
       }).sort((a, b) => order.indexOf(a.relation) - order.indexOf(b.relation)).map((r) => r.item);
       return { component: items.length ? { type: "series", layout: "rows", items } : { type: "text", layout: "page", title: t("nothing"), icon: "book" } };
     }

@@ -4,6 +4,7 @@ import { args, name, names } from "./graphql";
 import { changes, details, reversed, whole, wholeDate } from "./library";
 import { unlessMissing } from "./missing";
 import { scoreCounts, sum } from "./numbers";
+import { relationKind } from "./relations";
 import { numeric, unhtml } from "./text";
 import { isoTime } from "./time";
 
@@ -67,4 +68,9 @@ test("times and scores", () => {
   const counts = scoreCounts((score) => ({ 10: 3, 1: "2" } as Record<number, unknown>)[score]);
   expect([counts.length, counts[0], counts[1], counts[9]]).toEqual([10, { label: "10", count: 3 }, { label: "9", count: 0 }, { label: "1", count: 2 }]);
   expect(sum(counts.map((c) => c.count))).toBe(5);
+});
+
+test("every site's word for a relation", () => {
+  const kinds = ["SEQUEL", "side_story", "Spin-Off", "Main story", "alternative_version", "Adapted From", "crossover", undefined].map(relationKind);
+  expect(kinds).toEqual(["sequel", "sideStory", "spinOff", "parent", "alternative", "adaptation", "other", "other"]);
 });

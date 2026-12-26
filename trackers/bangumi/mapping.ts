@@ -84,6 +84,15 @@ export function day(text: string | undefined, ctx: V.Context): string | undefine
   return isEnglish(ctx) ? date(iso) : `${y}年${m}月${d}日`;
 }
 
+const COUNTRIES = ["JP", "KR", "CN", "TW", "HK"];
+/** What the app chooses the language of titles by. */
+export function named(m: any): Required<Pick<V.SeriesItem, "titles">> & Pick<V.SeriesItem, "country"> {
+  const from = region(m);
+  const latin = facts(m, "别名", "罗马字").filter((n) => isLatin(n.v));
+  // Most have no mark, and then only the letters tell.
+  const romanized = (latin.find((n) => /罗马/.test(n.k ?? "")) ?? latin.find((n) => !n.k && isRomanised(n.v)))?.v.trim();
+  return { country: from && COUNTRIES.includes(from) ? from : undefined, titles: { english: englishName(m), romanized, original: m.name?.trim() || undefined } };
+}
 export function item(m: any, ctx: V.Context, extra: Partial<V.SeriesItem> = {}): V.SeriesItem {
   const t = say(ctx);
   const shown = title(m, ctx);
@@ -91,7 +100,7 @@ export function item(m: any, ctx: V.Context, extra: Partial<V.SeriesItem> = {}):
   return {
     id: String(m.id), title: shown, originalTitle: m.name?.trim() && m.name.trim() !== shown ? m.name.trim() : undefined, otherTitles: names(m).filter((n) => n !== shown), cover: picture(m), kind: kind(m, ctx), status: state && PUBLICATION[state],
     subtitle: [kind(m, ctx), ...vocabulary(m, AUDIENCES).slice(0, 1).map(t)].join(" · "),
-    score: m.rating?.score ? m.rating.score.toFixed(1) : undefined, genres: genres(m).map(t), mature: !!m.nsfw, ...extra,
+    score: m.rating?.score ? m.rating.score.toFixed(1) : undefined, genres: genres(m).map(t), mature: !!m.nsfw, ...named(m), ...extra,
   };
 }
 

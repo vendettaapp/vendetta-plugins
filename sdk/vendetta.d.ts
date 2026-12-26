@@ -160,7 +160,11 @@ export interface LibraryEntry {
 // ---- Pages ----
 
 export interface PageRef { id: string; title?: string; params?: Record<string, string> }
-export interface Page { title?: string; tabs?: Choice[]; sections: Section[] }
+export interface Page {
+  title?: string; tabs?: Choice[]; sections: Section[];
+  /** On the page of an author: the id of the section with all their works. Readers can follow them then, and the app says when there is a new one. */
+  follow?: string;
+}
 export interface Choice { id: string; title: string }
 
 export interface Section {
@@ -325,6 +329,8 @@ export interface SeriesInfo {
   mature?: boolean;
   /** Like in `SeriesItem`. */
   genres?: string[];
+  country?: string;
+  titles?: Titles;
 }
 
 export interface Cover {
@@ -467,11 +473,27 @@ export interface SeriesItem {
   rank?: number;
   /** What it is to the series whose page it is on, such as "Sequel". */
   relation?: string;
+  /** The same for the app itself, which collects the sequels of what someone has finished. */
+  relationKind?: RelationKind;
+  /** Among `recommended`: how many readers stand behind it. The app adds them up for its own suggestions. */
+  votes?: number;
+  /** Where it was made: two letters, such as "KR". Readers choose the language of titles for each. */
+  country?: string;
+  titles?: Titles;
   /** In a list that someone made: how far they are with it. Rows show it, with `chapter` and `total` as "12 / 40". */
   progress?: { status?: TrackingStatus; chapter?: string; /** The latest chapter there is. */ total?: string; score?: string; /** When its latest chapter came out or when they last read it, as on the site. ISO 8601 */ updatedAt?: string };
   /** In library entries: facts to filter by, such as `{ Type: "Manhwa" }`. The app makes a menu for each name. */
   facets?: Record<string, string>;
 }
+/** The same title in the ways that readers can choose between. Leave out what you aren't sure of: `title` stands there then. */
+export interface Titles {
+  english?: string;
+  /** Such as "Sousou no Frieren". */
+  romanized?: string;
+  /** In the letters of where it was made. */
+  original?: string;
+}
+export type RelationKind = "sequel" | "prequel" | "sideStory" | "spinOff" | "parent" | "alternative" | "adaptation" | "other";
 export type Publication = "releasing" | "completed" | "hiatus" | "cancelled" | "upcoming";
 export interface Badge { text: string; accent?: Color }
 export interface Stat {

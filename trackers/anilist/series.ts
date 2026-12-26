@@ -3,10 +3,11 @@ import { include, search } from "../../shared/filters";
 import { label } from "../../shared/library";
 import { type Link, TRACKERS, languageCode, linkRows, namesByLanguage } from "../../shared/links";
 import { compact, sum } from "../../shared/numbers";
+import { relationKind } from "../../shared/relations";
 import { unhtml, unique } from "../../shared/text";
 import { HOUR } from "../../shared/time";
 import { COUNTRIES, ITEM, LANGUAGES, PUBLICATION, SOURCES, allowed, mature, remembered } from "./api";
-import { REVIEW, cover, demographics, genres, item, review, spoilers, title, type } from "./mapping";
+import { REVIEW, cover, demographics, genres, item, named, review, spoilers, title, type } from "./mapping";
 
 const SERIES = `query($id:Int){Media(id:$id,type:MANGA){
   ${ITEM} bannerImage idMal siteUrl synonyms description chapters volumes status source averageScore meanScore popularity favourites
@@ -74,7 +75,7 @@ export async function series(id: string, ctx: V.Context): Promise<V.SeriesForm> 
     otherTitle: [m.title.native, m.title.romaji].find((t) => alternatives.includes(t?.trim())),
     names: namesByLanguage([[own, m.title.native], [own && `${own}-Latn`, m.title.romaji], ["en", m.title.english], ...(m.synonyms ?? []).map((t: string): [null, string] => [null, t])], own),
     reading: m.countryOfOrigin === "JP" ? "rightToLeft" : COUNTRIES[m.countryOfOrigin] ? "vertical" : undefined,
-    mature: m.isAdult ?? false, warning: m.isAdult ? "adult" : undefined,
+    ...named(m), mature: m.isAdult ?? false, warning: m.isAdult ? "adult" : undefined,
 
     kind: type(m) ? { text: type(m)! } : undefined,
     audience: demographics(m).map((d) => ({ text: d, action: search({ demographic: { type: "select", value: d } }) })),
@@ -105,9 +106,9 @@ export async function series(id: string, ctx: V.Context): Promise<V.SeriesForm> 
       detail: { MAIN: "Main", SUPPORTING: "Supporting", BACKGROUND: "Background" }[e.role as string], action: { type: "openUrl", url: e.node.siteUrl },
     })),
     links: links(m),
-    related: (m.relations?.edges ?? []).filter((e: any) => ok(e.node)).map((e: any) => item(e.node, { subtitle: RELATIONS[e.relationType] ?? "Related" })),
+    related: (m.relations?.edges ?? []).filter((e: any) => ok(e.node)).map((e: any) => item(e.node, { subtitle: RELATIONS[e.relationType] ?? "Related", relationKind: relationKind(e.relationType) })),
     recommended: (m.recommendations?.nodes ?? []).filter((r: any) => r.rating > 0 && ok(r.mediaRecommendation)).slice(0, 12)
-      .map((r: any) => item(r.mediaRecommendation, { subtitle: `${compact(r.rating)} votes` })),
+      .map((r: any) => item(r.mediaRecommendation, { subtitle: `${compact(r.rating)} votes`, votes: r.rating })),
     reviews: (m.reviews?.nodes ?? []).map((r: any) => review(r)),
   };
 }

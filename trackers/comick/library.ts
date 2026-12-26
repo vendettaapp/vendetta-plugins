@@ -2,7 +2,7 @@ import type * as V from "../../sdk/vendetta";
 import { API } from "../../shared/comick";
 import { unlessMissing } from "../../shared/missing";
 import { ORIGINS, STATUSES, TRANSLATIONS } from "./api";
-import { kind, title } from "./mapping";
+import { kind, named, title } from "./mapping";
 
 const LIBRARY = `${API}/integrations/v1`;
 const entryUrl = (id: string) => `${LIBRARY}/me/library/${encodeURIComponent(id)}`;
@@ -34,6 +34,7 @@ export const library: NonNullable<V.Plugin["library"]> = {
           otherTitles: [...new Set<string>([e.title, ...(e.titles ?? []).map((t: any) => t.title)].filter(Boolean))],
           cover: e.cover_url ?? undefined,
           subtitle: kind(e),
+          ...named({ ...e, md_titles: e.titles }),
           chapter: e.last_released_number ?? undefined,
           updatedAt: e.last_released_at ?? undefined,
           facets: {

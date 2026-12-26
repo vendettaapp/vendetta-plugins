@@ -19,12 +19,17 @@ export const status = (m: any, ctx: V.Context) => (PUBLICATION[m.status] ? say(c
 export const cover = (m: any): string | undefined => m.poster?.main2xUrl ?? undefined;
 const demographic = (m: any) => (m.genres ?? []).find((g: any) => g.kind === "demographic");
 
+const COUNTRIES: Record<string, string> = { manga: "JP", one_shot: "JP", doujin: "JP", manhwa: "KR", manhua: "CN" };
+/** What the app chooses the language of titles by. */
+export const spelled = (m: any) => ({
+  country: COUNTRIES[m.kind], titles: { english: m.english?.trim() || undefined, romanized: m.name?.trim() || undefined, original: m.japanese?.trim() || undefined },
+});
 export function item(m: any, ctx: V.Context, extra: Partial<V.SeriesItem> = {}): V.SeriesItem {
   const shown = title(m, ctx);
   return {
     id: String(m.id), title: shown, originalTitle: original(m, ctx), otherTitles: names(m).filter((n) => n !== shown), cover: cover(m), kind: kind(m, ctx), status: PUBLICATION[m.status],
     subtitle: [kind(m, ctx), demographic(m) && named(demographic(m), ctx)].filter(Boolean).join(" · "),
-    score: m.score ? String(m.score) : undefined, genres: (m.genres ?? []).map((g: any) => named(g, ctx)), mature: !!m.isCensored, ...extra,
+    score: m.score ? String(m.score) : undefined, genres: (m.genres ?? []).map((g: any) => named(g, ctx)), mature: !!m.isCensored, ...spelled(m), ...extra,
   };
 }
 

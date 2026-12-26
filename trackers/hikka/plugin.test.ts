@@ -43,7 +43,7 @@ test("lists entries without novels, and remembers whose they are", async () => {
   expect(page.cursor).toBe("2 some reader");
   expect(page.entries).toHaveLength(1);
   expect(page.entries[0]).toMatchObject({
-    item: { id: "sousou-no-frieren-1", title: "Проводжальниця Фрірен", kind: "Манґа", genres: ["Фентезі"], facets: { Type: "Манґа", Статус: "Призупинено" } },
+    item: { id: "sousou-no-frieren-1", title: "Проводжальниця Фрірен", country: "JP", titles: { english: "Frieren", romanized: "Sousou no Frieren", original: "葬送のフリーレン" }, kind: "Манґа", genres: ["Фентезі"], facets: { Type: "Манґа", Статус: "Призупинено" } },
     tracking: saved, updatedAt: "2026-02-01T00:00:00.000Z", addedAt: "2026-01-01T00:00:00.000Z",
   });
   expect(page.entries[0]!.item.otherTitles).toEqual(["Frieren", "Sousou no Frieren", "葬送のフリーレン"]);
