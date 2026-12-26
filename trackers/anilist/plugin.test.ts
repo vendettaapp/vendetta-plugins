@@ -3,6 +3,7 @@ import { expect, test } from "bun:test";
 import type { Context, Tracking } from "../../sdk/vendetta";
 import { brief } from "../../shared/text";
 import { reviewText } from "./mapping";
+import comments, { about } from "../../comments/anilist/plugin";
 import plugin from "./plugin";
 
 const entry = { id: 7, status: "PAUSED", score: 7.5, progress: 12, progressVolumes: 2, updatedAt: 1_769_904_000, createdAt: 0 };
@@ -153,4 +154,29 @@ test("tags say how well they fit, and those that give something away are apart",
   const names = (chips?: { text: string; count?: string }[]) => chips?.map((c) => [c.text, c.count]);
   expect(names(form.tags)).toEqual([["Elf", "93%"], ["Travel", "60%"]]);
   expect(names(form.spoilerTags)).toEqual([["Time Skip", "80%"]]);
+});
+
+// Their shapes come from the API's own answers of December 2026.
+test("the thread about a chapter is found by its title", async () => {
+  expect(["[Spoilers] Some Series - Chapter 45 Discussion\n", "Some Series CHAPTER 45.5", "Ch. 045 is out", "Chapter 1041", "Which chapter is best?", "[Spoilers] Episode 45 Discussion"].map(about)).toEqual([45, 45.5, 45, 1041, undefined, undefined]);
+  const thread = (id: number, title: string, replyCount: number) => ({ id, title, replyCount, siteUrl: `https://anilist.co/forum/thread/${id}` });
+  const { ctx, calls } = site({ Page: { threads: [thread(1, "Chapter 45", 0), thread(2, "[Spoilers] X - Chapter 45 Discussion", 7), thread(3, "Chapter 450", 90)] } });
+  const chapter = { number: "45", volume: null, title: null, language: "en" };
+  expect(await comments.thread("118586", chapter, ctx)).toEqual({ id: "2", newest: "newest/2", url: "https://anilist.co/forum/thread/2", count: 7 });
+  expect(calls[0].variables).toEqual({ id: 118586, search: "chapter 45" });
+  expect(await comments.thread("118586", { ...chapter, number: "46" }, ctx)).toBeNull();
+  expect(await comments.thread("118586", null, ctx)).toBeNull();
+});
+
+test("comments come with their answers and pictures, the best first", async () => {
+  const said = (name: string, comment: string, likeCount: number, childComments: unknown = null) => ({ comment, likeCount, createdAt: 1_774_364_808, user: { name, avatar: { medium: "https://x/a.png" } }, childComments });
+  const answer = () => ({ Page: { pageInfo: { hasNextPage: true }, threadComments: [said("A", "First", 1), said("B", "~!He dies!~ img400(https://x/p.png)", 9, [said("C", "No", 0, [said("D", "Yes", 2)])]), said("E", "webm(https://x/v.webm)", 0)] } });
+  const { ctx } = site(answer());
+  const page = await comments.comments("2", null, ctx);
+  expect(page.comments.map((c) => [c.author, c.depth, c.text])).toEqual([["B", 0, "||He dies||"], ["C", 1, "No"], ["D", 2, "Yes"], ["A", 0, "First"]]);
+  expect(page.comments[0]).toMatchObject({ images: [{ url: "https://x/p.png" }], likes: 9, createdAt: "2026-03-24T15:06:48.000Z" });
+  expect(page.cursor).toBe("2");
+  const newest = site(answer());
+  expect((await comments.comments("newest/2", "2", newest.ctx)).comments[0]!.author).toBe("A");
+  expect([newest.calls[0].variables, /sort:(\w+)/.exec(newest.calls[0].query)![1]]).toEqual([{ id: 2, page: 2 }, "ID_DESC"]);
 });
