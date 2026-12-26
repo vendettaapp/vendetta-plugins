@@ -24,7 +24,7 @@
   "settings": [
     {
       "title": "语言 · Language",
-      "footer": "简介只有中文或日文。没有英文名时显示罗马字或原名。Summaries only exist in Chinese or Japanese. Series without an English title show their romanised or original one.",
+      "footer": "简介只有中文或日文。没有英文名时显示罗马字或原名。Descriptions are only available in Chinese or Japanese. Series without an English title show their romanised or original title.",
       "rows": [
         {
           "id": "language", "title": "语言 · Language", "usual": "site",

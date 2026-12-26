@@ -29,7 +29,7 @@
   "settings": [
     {
       "title": "Язык · Language",
-      "footer": "Описания, новости и комментарии есть только на русском. Descriptions, news and comments only exist in Russian.",
+      "footer": "Описания, новости и комментарии есть только на русском. Descriptions, news and comments are only available in Russian.",
       "rows": [
         {
           "id": "language", "title": "Язык · Language", "usual": "site",

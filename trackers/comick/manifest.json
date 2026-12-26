@@ -21,7 +21,7 @@
     "scopes": [
       { "id": "library:read", "name": "Read your library" },
       { "id": "library:write", "name": "Update your library" },
-      { "id": "offline_access", "name": "Stay connected" }
+      { "id": "offline_access", "name": "Stay signed in" }
     ],
     "extraParams": { "resource": "https://api.comick.dev/integrations/v1" },
     "attachTo": ["https://api.comick.dev/integrations/v1/"]
@@ -34,7 +34,7 @@
   "settings": [
     {
       "title": "Types",
-      "footer": "For the lists on Home and Updates, like Preferences on the website. Those can't be read by apps, so set them here as well.",
+      "footer": "Applies to the lists on Home and Updates. Apps can't read your preferences from the website, so set them here as well.",
       "rows": [
         { "id": "manga", "title": "Manga", "usual": true },
         { "id": "manhwa", "title": "Manhwa", "usual": true },
@@ -44,13 +44,13 @@
     },
     {
       "title": "Demographics",
-      "footer": "Many series don't state one. For the same lists as the types.",
+      "footer": "Applies to the same lists as the types. Many series don't have a demographic.",
       "rows": [
         { "id": "shounen", "title": "Shounen", "usual": true },
         { "id": "shoujo", "title": "Shoujo", "usual": true },
         { "id": "seinen", "title": "Seinen", "usual": true },
         { "id": "josei", "title": "Josei", "usual": true },
-        { "id": "unstated", "title": "Not Stated", "usual": true }
+        { "id": "unstated", "title": "Unknown", "usual": true }
       ]
     }
   ],

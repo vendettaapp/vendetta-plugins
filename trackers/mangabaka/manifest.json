@@ -22,7 +22,7 @@
       { "id": "profile", "name": "See your profile information" },
       { "id": "library.read", "name": "See everything in your library" },
       { "id": "library.write", "name": "Add, change and delete entries in your library" },
-      { "id": "offline_access", "name": "Stay connected without asking you to sign in again" }
+      { "id": "offline_access", "name": "Stay signed in" }
     ],
     "attachTo": ["https://api.mangabaka.org/v1/my/", "https://api.mangabaka.org/v2/my/"]
   },

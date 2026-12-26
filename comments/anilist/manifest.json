@@ -3,7 +3,7 @@
   "id": "co.anilist.comments",
   "kind": "comments",
   "name": "AniList",
-  "description": "What readers on AniList.co say about single chapters, mostly of well-known series. Unofficial.",
+  "description": "Comments from AniList.co on single chapters, mostly of well-known series. Unofficial.",
   "version": "0.1.0",
   "minAppVersion": "0.1.0",
   "seriesOf": ["co.anilist"],

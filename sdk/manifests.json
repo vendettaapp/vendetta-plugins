@@ -1,5 +1,5 @@
 {
-  "about": "Manifests that build.ts and the app have to agree about, each as a change to `base`. The tests of both read this file.",
+  "about": "Manifests for the tests of build.ts and the app, which must accept and reject the same ones. Each entry changes fields of `base`.",
   "base": {"formatVersion": 1, "id": "site.example", "name": "Example", "version": "1.0.0", "minAppVersion": "0.0.1", "hosts": ["site.example", "*.site.example"], "tabs": [{"id": "home", "title": "Home", "icon": "home", "page": {"id": "home"}}], "theme": {"light": "day", "dark": "day", "variants": [{"id": "day", "name": "Day", "dark": false, "colors": {}}]}},
   "fine": [
     {},

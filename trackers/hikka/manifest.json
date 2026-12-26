@@ -34,7 +34,7 @@
   "settings": [
     {
       "title": "Мова · Language",
-      "footer": "Titles that Hikka doesn't have in the chosen language are shown in another one.",
+      "footer": "If Hikka has no title in the chosen language, another title is shown.",
       "rows": [
         {
           "id": "language", "title": "Language", "usual": "uk",
