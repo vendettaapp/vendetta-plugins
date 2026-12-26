@@ -1,5 +1,5 @@
 name: 💡 Improve a tracker
-description: A section, filter or something else that a tracker's website has and the app doesn't
+description: A section, filter or other feature that the tracker's website has and the app doesn't
 labels: [enhancement]
 body:
   - type: input
@@ -12,6 +12,6 @@ body:
     id: idea
     attributes:
       label: What is missing or could be better?
-      description: Add a link or a screenshot of where the website has it.
+      description: Add a link to the feature on the website, or a screenshot.
     validations:
       required: true

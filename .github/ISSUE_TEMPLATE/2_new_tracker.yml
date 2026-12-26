@@ -1,5 +1,5 @@
 name: 📚 Suggest a tracker or a site for comments
-description: A site that keeps lists, scores or discussions, with an official API
+description: A site with lists, scores or discussions and an official API
 labels: [new tracker]
 body:
   - type: input
@@ -12,21 +12,21 @@ body:
   - type: input
     id: api
     attributes:
-      label: Its API
-      description: A link to the documentation. Trackers here only use official APIs, so without one it can't be added.
+      label: API
+      description: A link to the documentation. The plugins only use official APIs, so sites without one can't be added.
       placeholder: https://…
     validations:
       required: true
   - type: textarea
     id: why
     attributes:
-      label: What does it have that the others don't?
+      label: What does it offer that the other trackers don't?
   - type: checkboxes
     id: read
     attributes:
-      label: Before you send it
+      label: Before you submit
       options:
-        - label: It is a tracker or a place to talk, not a site to read on.
+        - label: It is a tracker or a discussion site, not a reading site.
           required: true
-        - label: It isn't suggested yet.
+        - label: It hasn't been suggested yet.
           required: true

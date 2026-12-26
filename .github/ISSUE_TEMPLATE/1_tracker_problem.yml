@@ -1,5 +1,5 @@
-name: 🐞 A tracker doesn't work right
-description: Missing or wrong data, signing in, saving to your list, comments
+name: 🐞 A tracker doesn't work correctly
+description: Missing or wrong data, or problems with signing in, saving or comments
 labels: [bug]
 body:
   - type: markdown
@@ -10,7 +10,7 @@ body:
     id: tracker
     attributes:
       label: Tracker
-      options: [Comick, MangaBaka, AniList, Kitsu, MangaUpdates, Hikka, Bangumi, Shikimori, One that isn't from here]
+      options: [Comick, MangaBaka, AniList, Kitsu, MangaUpdates, Hikka, Bangumi, Shikimori, A tracker from another repository]
     validations:
       required: true
   - type: dropdown
@@ -30,21 +30,21 @@ body:
   - type: textarea
     id: steps
     attributes:
-      label: How to get there
-      description: Step by step. If it's about a series, add its page on the tracker's website.
+      label: Steps to reproduce
+      description: If it's about a series, add the link to its page on the tracker's website.
     validations:
       required: true
   - type: textarea
     id: actual
     attributes:
       label: What happens, and what should happen instead
-      description: Copy the error if the app shows one. Check first that no name, account or private title is on a screenshot.
+      description: Copy the error if the app shows one. Make sure that screenshots don't show your name, account or private titles.
     validations:
       required: true
   - type: dropdown
     id: website
     attributes:
-      label: Is it right on the tracker's website?
+      label: Is it correct on the tracker's website?
       options: ["Yes", "No, it's wrong there too", I don't know]
     validations:
       required: true
@@ -52,18 +52,18 @@ body:
     id: version
     attributes:
       label: Versions
-      description: The tracker's stands at the bottom of its page in Settings, Vendetta's in Settings › About.
+      description: The version of the tracker is at the bottom of its page in Settings, and Vendetta's is under Settings › About.
       placeholder: AniList 0.4.0, Vendetta 0.1.0, iPhone
     validations:
       required: true
   - type: checkboxes
     id: read
     attributes:
-      label: Before you send it
+      label: Before you submit
       options:
-        - label: I looked through the open and closed issues, and this one isn't there yet.
+        - label: I searched the open and closed issues, and this problem hasn't been reported yet.
           required: true
-        - label: No passwords or tokens are in here.
+        - label: This report contains no passwords or tokens.
           required: true
-        - label: This isn't about reading sources. There are none here.
+        - label: This isn't about reading sources, which this repository doesn't contain.
           required: true
