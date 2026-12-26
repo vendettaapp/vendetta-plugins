@@ -35,7 +35,10 @@ export type Details = Pick<V.Tracking, "startedAt" | "finishedAt" | "rereads" | 
 const FIELDS = ["startedAt", "finishedAt", "rereads", "note", "private", "lists", "priority"] as const;
 export function details(wanted: V.Tracking, current: V.Tracking | null): Details {
   const value = (t: V.Tracking | null, field: (typeof FIELDS)[number]) => JSON.stringify(t?.[field] || null).replace("[]", "null");
-  return Object.fromEntries(FIELDS.filter((f) => wanted[f] !== undefined && value(wanted, f) !== value(current, f)).map((f) => [f, wanted[f]]));
+  // A site may count by itself when reading again ends, also when the reader only stopped. Said out loud, it is what the app counted.
+  const ends = wanted.status === "completed" && current?.status === "rereading";
+  const isSaid = (f: (typeof FIELDS)[number]) => value(wanted, f) !== value(current, f) || (f === "rereads" && ends);
+  return Object.fromEntries(FIELDS.filter((f) => wanted[f] !== undefined && isSaid(f)).map((f) => [f, wanted[f]]));
 }
 /** For sites that only know whole dates. Part of one, from another tracker, changes nothing. */
 export const wholeDate = (date?: string | null): string | null | undefined => (date && date.length < 10 ? undefined : date);

@@ -34,6 +34,11 @@ test("of the details too, only what changed is saved, and older apps change noth
   const emptied = { startedAt: null, finishedAt: null, rereads: null, note: null, private: false, lists: [], priority: null };
   expect(details({ ...saved, ...emptied }, saved)).toEqual({});
   expect(details({ ...saved, ...emptied }, all)).toEqual({ startedAt: null, rereads: null, note: null, private: false, lists: [], priority: null });
+  // A site that counts by itself is told how often it was, also when the reader only stopped.
+  const again: Tracking = { ...all, status: "rereading" };
+  expect(details({ ...all, status: "completed" }, again)).toEqual({ rereads: 2 });
+  expect(details({ ...saved, ...emptied, status: "completed" }, { ...saved, status: "rereading" })).toEqual({ rereads: null });
+  expect(details({ ...saved, status: "completed" }, { ...saved, status: "rereading" })).toEqual({});
   expect(details({ ...all, lists: ["Best", "Later"] }, all)).toEqual({ lists: ["Best", "Later"] });
   expect([undefined, null, "2026", "2026-03-18"].map(wholeDate)).toEqual([undefined, null, undefined, "2026-03-18"]);
 });
