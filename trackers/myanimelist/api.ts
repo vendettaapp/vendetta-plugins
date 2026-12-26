@@ -2,14 +2,16 @@ import type * as V from "../../sdk/vendetta";
 import { DAY, HOUR } from "../../shared/time";
 import { auth } from "./manifest.json";
 
-// Written from https://myanimelist.net/apiconfig/references/api/v2 and .../authorization, December 2026.
-// Every request needs the client ID of the app, also those without a login. While it is empty, build.ts leaves this plugin out.
+// API documentation: https://myanimelist.net/apiconfig/references/api/v2 and .../authorization (as of December 2026).
+// Every request needs the client ID of the app, even without a login. While it is empty, build.ts leaves out this plugin.
 export const API = "https://api.myanimelist.net/v2";
 export const SITE = "https://myanimelist.net";
 
-/** All but novels, which can't be read here. */
-export const TYPES: Record<string, string> = { manga: "Manga", manhwa: "Manhwa", manhua: "Manhua", one_shot: "One-shot", doujinshi: "Doujinshi", oel: "OEL" };
-export const STATUSES: Record<string, string> = {
+/** All types except novels, which can't be read in the app. */
+export const TYPE_NAMES: Record<string, string> = {
+  manga: "Manga", manhwa: "Manhwa", manhua: "Manhua", one_shot: "One-shot", doujinshi: "Doujinshi", oel: "OEL",
+};
+export const STATUS_NAMES: Record<string, string> = {
   currently_publishing: "Ongoing", finished: "Completed", on_hiatus: "Hiatus", discontinued: "Cancelled", not_yet_published: "Upcoming",
 };
 export const PUBLICATION: Record<string, V.Publication> = {
@@ -17,26 +19,28 @@ export const PUBLICATION: Record<string, V.Publication> = {
 };
 export const DEMOGRAPHICS = ["Shounen", "Shoujo", "Seinen", "Josei", "Kids"];
 
-export const ITEM = "alternative_titles,media_type,status,mean,genres,nsfw,start_date";
-export const DETAILS = `${ITEM},synopsis,num_chapters,num_list_users`;
+export const ITEM_FIELDS = "alternative_titles,media_type,status,mean,genres,nsfw,start_date";
+export const DETAIL_FIELDS = `${ITEM_FIELDS},synopsis,num_chapters,num_list_users`;
 
 export type Query = NonNullable<V.RequestOptions["query"]>;
-/** `nsfw` only stops the site from leaving things out by itself, some of which isn't for adults only. `allowed` sorts those out. */
-export const get = (path: string, query: Query, cacheSeconds: number, ctx: V.Context): Promise<any> =>
+/** Fetches with `nsfw` enabled. Otherwise the site also leaves out series that aren't for adults only. `isAllowed` filters the results. */
+export const fetchJson = (path: string, query: Query, cacheSeconds: number, ctx: V.Context): Promise<any> =>
   ctx.http.json(`${API}${path}`, { query: { ...query, nsfw: true }, cacheSeconds, headers: { "x-mal-client-id": auth.clientId } });
 
-export const isComic = (m: any): boolean => m?.media_type in TYPES;
+export const isComic = (m: any): boolean => m?.media_type in TYPE_NAMES;
 export const isMature = (m: any): boolean => m.nsfw === "black" || (m.genres ?? []).some((g: any) => g.name === "Hentai");
-export const allowed = (ctx: V.Context) => (m: any): boolean => isComic(m) && (ctx.settings.matureContent || !isMature(m));
+export const isAllowed = (ctx: V.Context) => (m: any): boolean => isComic(m) && (ctx.settings.matureContent || !isMature(m));
 
-export interface Found { items: any[]; more: boolean }
-const found = (answer: any, ctx: V.Context): Found => ({ items: answer.data.map((d: any) => d.node).filter(allowed(ctx)), more: Boolean(answer.paging?.next) });
+export interface SearchPage { items: any[]; hasMore: boolean }
+const toSearchPage = (response: any, ctx: V.Context): SearchPage => ({
+  items: response.data.map((d: any) => d.node).filter(isAllowed(ctx)), hasMore: Boolean(response.paging?.next),
+});
 
-/** One of the site's rankings, from the place `offset`. */
-export const ranking = async (type: string, offset: number, limit: number, ctx: V.Context, fields = ITEM): Promise<Found> =>
-  found(await get("/manga/ranking", { ranking_type: type, limit, offset, fields }, 6 * HOUR, ctx), ctx);
-/** The site takes 3 to 64 letters. */
-export const find = async (text: string, offset: number, limit: number, ctx: V.Context): Promise<Found> => {
+/** Fetches a part of one of the site's rankings. */
+export const fetchRanking = async (type: string, offset: number, limit: number, ctx: V.Context, fields = ITEM_FIELDS): Promise<SearchPage> =>
+  toSearchPage(await fetchJson("/manga/ranking", { ranking_type: type, limit, offset, fields }, 6 * HOUR, ctx), ctx);
+/** Searches by title. The API requires 3 to 64 characters. */
+export const searchSeries = async (text: string, offset: number, limit: number, ctx: V.Context): Promise<SearchPage> => {
   const q = [...text.trim()].slice(0, 64).join("");
-  return q.length < 3 ? { items: [], more: false } : found(await get("/manga", { q, limit, offset, fields: DETAILS }, DAY, ctx), ctx);
+  return q.length < 3 ? { items: [], hasMore: false } : toSearchPage(await fetchJson("/manga", { q, limit, offset, fields: DETAIL_FIELDS }, DAY, ctx), ctx);
 };

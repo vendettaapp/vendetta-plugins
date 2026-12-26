@@ -1,6 +1,6 @@
-import { words } from "../../shared/words";
+import { createTranslator } from "../../shared/translations";
 
-/** Everything the plugin writes itself: as on the site, and in English. The site's own tags and relations are found by their Chinese names. */
+/** All texts of the plugin in Chinese and English. The site's own tags and relations are looked up by their Chinese names. */
 const TEXTS = {
   untitled: ["无标题", "Untitled"],
   // Lists
@@ -16,31 +16,24 @@ const TEXTS = {
   byGenre: ["按题材浏览", "By Genre"],
   genreList: ["题材", "Genres"],
   everything: ["全部漫画", "All Manga"],
-  days180: ["近半年", "Six months"],
-  days90: ["近三个月", "Three months"],
-  days365: ["近一年", "One year"],
+  days180: ["近半年", "6 months"],
+  days90: ["近三个月", "3 months"],
+  days365: ["近一年", "1 year"],
   // Series page
-  share: ["分享", "Share"],
   about: ["概览", "Overview"],
   staff: ["制作人员", "Staff"],
-  cast: ["角色", "Characters"],
   volumes: ["单行本", "Volumes"],
   scores: ["评分", "Scores"],
   related: ["关联", "Related"],
-  relatedSeries: ["关联条目", "Related Series"],
   sameAuthor: ["同作者作品", "More by the Author"],
   nothing: ["没有相关漫画", "No other manga"],
-  information: ["信息", "Information"],
   tags: ["标签", "Tags"],
   links: ["链接", "Links"],
-  lists: ["收藏", "In People's Lists"],
-  ratings: ["人评分", "Ratings"],
+  lists: ["收藏", "In Lists"],
   rated1: ["(#人评分)", "(# ratings)"],
   noticed: ["#人关注", "# readers"],
   chapters1: ["#话", "# ch."],
   rank: ["排名", "Rank"],
-  readers: ["人收藏", "Readers"],
-  chapters: ["话", "Chapters"],
   author: ["作者", "Author"],
   artist: ["作画", "Artist"],
   genres: ["题材", "Genres"],
@@ -50,11 +43,7 @@ const TEXTS = {
   role_客串: ["客串", "Guest"],
   magazine: ["连载杂志", "Magazine"],
   publisher: ["出版社", "Publisher"],
-  started: ["开始", "Started"],
-  ended: ["结束", "Ended"],
   released: ["发售日", "Released"],
-  volumeCount: ["册数", "Volumes"],
-  chapterCount: ["话数", "Chapters"],
   volume: ["第 # 卷", "Volume #"],
   names_cn: ["中文名", "Chinese"],
   names_original: ["原名", "Original"],
@@ -70,7 +59,7 @@ const TEXTS = {
   kind_TW: ["台漫", "Manhua"],
   kind_HK: ["港漫", "Manhua"],
   kind_other: ["漫画", "Comic"],
-  // Kinds of links
+  // Link groups
   "link_Raws": ["原版", "Raws"],
   "link_English": ["英文", "English"],
   "link_Other Languages": ["其他语言", "Other Languages"],
@@ -92,14 +81,14 @@ const TEXTS = {
   status: ["状态", "Status"],
   score: ["评分", "Score"],
   votes: ["评分人数", "Number of ratings"],
-  userTag: ["用户标签（用逗号分隔）", "Readers' tags, in Chinese (separate with commas)"],
+  userTag: ["用户标签（用逗号分隔）", "User tags in Chinese, separated by commas"],
   withVolumes: ["包含系列的分册", "Include volumes of series"],
   mature: ["R18", "Mature content"],
   only: ["只看 R18", "Only"],
   none: ["不含 R18", "None"],
   unknown: ["未知", "Unknown"],
-  cannotRemove: ["Bangumi 的接口不能删除收藏。请在网站上删除。", "Bangumi's API can't delete entries. Please delete it on the website."],
-  // What the site's editors sort by
+  cannotRemove: ["Bangumi 的接口不能删除收藏。请在网站上删除。", "Bangumi's API can't delete entries. Please delete the entry on the website."],
+  // Editors' tags
   连载中: ["连载中", "Ongoing"], 已完结: ["已完结", "Completed"], 未发售: ["未发售", "Upcoming"], 系列: ["系列", "Series"], 单行本: ["单行本", "Single volume"],
   日本: ["日本", "Japan"], 韩国: ["韩国", "Korea"], 中国: ["中国", "China"], 台湾: ["中国台湾", "Taiwan"], 香港: ["中国香港", "Hong Kong"],
   原创: ["原创", "Original"], 小说改: ["小说改", "Novel"], 游戏改: ["游戏改", "Game"], 动画改: ["动画改", "Anime"], 影视改: ["影视改", "Film or TV"], 漫画改: ["漫画改", "Manga"],
@@ -111,7 +100,7 @@ const TEXTS = {
   悬疑: ["悬疑", "Suspense"], 剧情: ["剧情", "Drama"], 冒险: ["冒险", "Adventure"], 异世界: ["异世界", "Isekai"], 历史: ["历史", "Historical"], 军事: ["军事", "Military"],
   美食: ["美食", "Gourmet"], 职场: ["职场", "Workplace"], 玄幻: ["玄幻", "Xuanhuan"], 机战: ["机战", "Mecha"], 言情: ["言情", "Romantic drama"], 都市: ["都市", "Urban"],
   仙侠: ["仙侠", "Xianxia"], 无限: ["无限", "Infinite worlds"],
-  // What readers often write on their own
+  // Common user tags
   热血: ["热血", "Hot-blooded"], 治愈: ["治愈", "Healing"], 致郁: ["致郁", "Depressing"], 青春: ["青春", "Youth"], 神作: ["神作", "Masterpiece"], 短篇: ["短篇", "Short stories"],
   短篇集: ["短篇集", "Short stories"], 长篇: ["长篇", "Long series"], 转生: ["转生", "Reincarnation"], 重生: ["重生", "Rebirth"], 黑暗: ["黑暗", "Dark"], 猎奇: ["猎奇", "Gore"],
   纯爱: ["纯爱", "Pure love"], 童年: ["童年", "Childhood"], 经典: ["经典", "Classic"], 条漫: ["条漫", "Long strip"], 爽文: ["爽文", "Power fantasy"], 智斗: ["智斗", "Battle of wits"],
@@ -120,11 +109,11 @@ const TEXTS = {
   人性: ["人性", "Human nature"], 温馨: ["温馨", "Heartwarming"], 催泪: ["催泪", "Tearjerker"], 复仇: ["复仇", "Revenge"], 女性向: ["女性向", "For women"], 男性向: ["男性向", "For men"],
   少年漫画: ["少年漫画", "Shounen manga"], 少女漫画: ["少女漫画", "Shoujo manga"], 青年漫画: ["青年漫画", "Seinen manga"], 伪娘: ["伪娘", "Crossdressing"], 性转: ["性转", "Gender bender"],
   烂尾: ["烂尾", "Weak ending"], 画风: ["画风", "Art style"], 魔幻: ["魔幻", "Magic fantasy"], 史诗: ["史诗", "Epic"], 四格: ["四格", "4-koma"], 四格漫画: ["四格漫画", "4-koma"], 全彩: ["全彩", "Full colour"],
-  // How two series belong together
+  // Relations
   前传: ["前传", "Prequel"], 续集: ["续集", "Sequel"], 番外篇: ["番外篇", "Side story"], 主线故事: ["主线故事", "Main story"], 相同世界观: ["相同世界观", "Same universe"],
   不同世界观: ["不同世界观", "Different setting"], 不同版本: ["不同版本", "Other edition"], 不同演绎: ["不同演绎", "Alternative telling"], 衍生: ["衍生", "Spin-off"], 联动: ["联动", "Crossover"],
   角色出演: ["角色出演", "Same characters"], 全集: ["全集", "Complete edition"], 总集篇: ["总集篇", "Summary"], 合作: ["合作", "Collaboration"], 其他: ["其他", "Related"],
 } satisfies Record<string, [string, string]>;
-export type Word = keyof typeof TEXTS;
-export const say = words<Word>(TEXTS);
-export const isWord = (tag: string): tag is Word => Object.hasOwn(TEXTS, tag);
+export type TextKey = keyof typeof TEXTS;
+export const translator = createTranslator<TextKey>(TEXTS);
+export const isTextKey = (text: string): text is TextKey => Object.hasOwn(TEXTS, text);

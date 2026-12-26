@@ -1,7 +1,7 @@
 import type * as V from "../sdk/vendetta";
 
-/** Without spaces, dashes and capitals, because every site writes them in its own way. */
-const KINDS: Record<string, V.RelationKind> = {
+/** Relation kinds by normalized name (lower case, letters only), because every site writes them differently. */
+const RELATION_KINDS: Record<string, V.RelationKind> = {
   sequel: "sequel", prequel: "prequel",
   sidestory: "sideStory", expansion: "sideStory", spinoff: "spinOff",
   parent: "parent", parentstory: "parent", mainstory: "parent", full: "parent", main: "parent", fullstory: "parent", origin: "parent",
@@ -9,5 +9,5 @@ const KINDS: Record<string, V.RelationKind> = {
   alternativesetting: "alternative", reboot: "alternative", remake: "alternative", colored: "alternative", monochrome: "alternative", fullcolor: "alternative",
   adaptation: "adaptation", adaptedfrom: "adaptation", source: "adaptation", basedon: "adaptation",
 };
-/** What the app makes of the site's own word, such as "SIDE_STORY" or "Spin-Off". */
-export const relationKind = (word?: string | null): V.RelationKind => KINDS[(word ?? "").toLowerCase().replace(/[^a-z]/g, "")] ?? "other";
+/** Converts a site's relation name, such as "SIDE_STORY" or "Spin-Off", to a relation kind of the app. */
+export const toRelationKind = (name?: string | null): V.RelationKind => RELATION_KINDS[(name ?? "").toLowerCase().replace(/[^a-z]/g, "")] ?? "other";

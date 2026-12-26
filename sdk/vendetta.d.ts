@@ -1,95 +1,95 @@
 // The contract between Vendetta and a tracker plugin.
-// It mirrors core/crates/vendetta-core/src/model. Fields are only ever added.
+// It mirrors core/crates/vendetta-core/src/model. Fields are never renamed or removed.
 
 declare global {
-  /** Goes to the app's log. */
+  /** Writes to the app's log. */
   const console: Record<"log" | "warn" | "error", (...values: unknown[]) => void>;
 }
 
 export interface Plugin {
-  /** Describes a page. Return quickly and leave slow content to `section`. */
+  /** Returns the layout of a page. It should return quickly and leave slow content to `section`. */
   page(ref: PageRef, ctx: Context): Awaitable<Page>;
-  /** Fills one section that had no `component`. Called again with the returned `cursor` for more. */
+  /** Loads the content of a section without a `component`. The app passes the returned `cursor` to load more. */
   section(page: PageRef, section: string, selected: Record<string, string>, cursor: string | null, ctx: Context): Awaitable<SectionContent>;
-  /** Fill in what the site knows. A `SeriesPage` is for pages that are nothing like others. */
+  /** Returns the data of a series, from which the app builds the page. A `SeriesPage` is only for pages that need a completely different layout. */
   series(id: string, ctx: Context): Awaitable<SeriesForm | SeriesPage>;
-  /** Fills `chapterList` components. */
+  /** Returns the uploads for `chapters` components. */
   chapters?(series: string, language: string, ctx: Context): Awaitable<ChapterUploads>;
-  /** Every cover of a series, for the viewer that opens from its cover. In the order you want them. */
+  /** Returns all covers of a series in the order in which the cover viewer shows them. */
   covers?(series: string, ctx: Context): Awaitable<Cover[]>;
   search: {
     filters(ctx: Context): Awaitable<Filter[]>;
     query(query: string, filters: Record<string, FilterValue>, cursor: string | null, ctx: Context): Awaitable<SearchResults>;
   };
-  /** Who is signed in. Needed with `auth` in the manifest. */
+  /** Returns the signed-in user. Required if the manifest has `auth`. */
   account?(ctx: Context): Awaitable<Account>;
-  /** Needed with `tracking` in the manifest. The app keeps the device's copy, queues edits and merges conflicts. */
+  /** Required if the manifest has `tracking`. The app stores a local copy, queues edits and merges conflicts. */
   library?: {
     list(cursor: string | null, ctx: Context): Awaitable<{ entries: LibraryEntry[]; cursor?: string | null }>;
-    /** Null when the series isn't in the library. */
+    /** Returns null if the series isn't in the library. */
     get(id: string, ctx: Context): Awaitable<Tracking | null>;
-    /** `current` is what `get` returned just before. */
+    /** `current` is the entry that `get` returned immediately before. */
     save(id: string, tracking: Tracking, current: Tracking | null, ctx: Context): Awaitable<unknown>;
     remove(id: string, ctx: Context): Awaitable<unknown>;
-    /** The names of all lists that the reader made on the site. For trackers that keep `lists`. */
+    /** Returns the names of the user's custom lists. For trackers that have `lists` in `keeps`. */
     lists?(ctx: Context): Awaitable<string[]>;
   };
 }
 
 /**
- * What a plugin with `"kind": "comments"` in its manifest exports. It gives every tracker comments, whatever site that is for.
- * `series` is always what `search` called it, or the id of a tracker under `seriesOf` in the manifest.
+ * The default export of a plugin with `"kind": "comments"` in its manifest. It provides comments for every tracker.
+ * `series` is the id that `search` returned, or the id of a tracker that is listed in `seriesOf` in the manifest.
  */
 export interface CommentsPlugin {
-  /** Best first. Fill in `otherTitles`: the app compares all names to find the right one by itself. */
+  /** Returns the best matches first. The app compares all titles to find the right series, so `otherTitles` should be filled in. */
   search(query: string, ctx: Context): Awaitable<SeriesItem[]>;
-  /** Pages about the series on other sites. They settle it when several have the same name. */
+  /** Returns addresses of the series on other sites. The app uses them to tell series with the same title apart. */
   links?(series: string, ctx: Context): Awaitable<string[]>;
-  /** Where people talk about a chapter, or about the series without one. Null when there is no such chapter. */
+  /** Returns the thread of a chapter, or of the series if `chapter` is null. Returns null if there is no thread. */
   thread(series: string, chapter: ChapterRef | null, ctx: Context): Awaitable<CommentThread | null>;
   comments(thread: string, cursor: string | null, ctx: Context): Awaitable<CommentsPage>;
 }
 export interface ChapterRef {
   number: string | null;
-  /** Only when numbers start again in every volume, or there is no number. */
+  /** Only set if chapter numbers restart in every volume or the chapter has no number. */
   volume: string | null;
-  /** Only when there is no number. */
+  /** Only set if the chapter has no number. */
   title: string | null;
-  /** The reader's language, such as "en", when the tracker says. */
+  /** The language of the chapter, such as "en", if the tracker returns it. */
   language: string | null;
 }
 export interface CommentThread {
-  /** What `comments` is called with. Those that most people like come first, if the site can do that. */
+  /** The id that is passed to `comments`. It should sort by likes if the site supports that. */
   id: string;
-  /** The same thread with the newest first. The app asks for it where the manifest says `"sortsComments": true`. */
+  /** The id of the same thread sorted by newest. Only used if the manifest has `"sortsComments": true`. */
   newest?: string;
-  /** Where to write one. */
+  /** The address where the user can write a comment. */
   url?: string;
   count?: number;
 }
-/** In reading order: every comment, then its answers. */
+/** Comments in reading order: every comment is followed by its replies. */
 export interface CommentsPage { comments: Comment[]; cursor?: string | null }
 
 type Awaitable<T> = T | Promise<T>;
 
-// ---- What the app gives you ----
+// ---- Context ----
 
 export interface Context {
   readonly appVersion: string;
   readonly locale: string;
-  /** `own` has what `settings` in the manifest describes, by id. With `hidesGroups`, whoever released a chapter isn't named anywhere. */
+  /** `own` contains the values of the plugin's settings by id. If `hidesGroups` is true, the groups that released chapters must not be shown. */
   readonly settings: { readonly matureContent: boolean; readonly hidesGroups?: boolean; readonly own: Readonly<Record<string, boolean | string>> };
   readonly http: {
     /**
-     * Only hosts from the manifest are reachable, over HTTPS. The app adds the login itself.
-     * Statuses outside 200–299 throw an error with `status`.
+     * Sends a request over HTTPS. Only hosts from the manifest are allowed, and the app adds the login.
+     * Statuses outside 200–299 throw an error that has the property `status`.
      */
     request(url: string, options?: RequestOptions): Promise<{ status: number; headers: Record<string, string>; body: string }>;
     json<T = any>(url: string, options?: RequestOptions): Promise<T>;
   };
-  /** Keeps a computed value in memory. Callers that arrive together share one computation. */
+  /** Caches a computed value in memory. Simultaneous calls with the same key share one computation. */
   memo<T>(key: string, seconds: number, compute: () => Awaitable<T>): Promise<T>;
-  /** Only in the code of a single section: what the tracker itself shows. */
+  /** The content of the tracker. Only available in the code of a custom section. */
   readonly tracker?: {
     section(page: string | PageRef, section: string, selected?: Record<string, string>, cursor?: string | null): Promise<SectionContent>;
     search(query: string, filters?: Record<string, FilterValue>, cursor?: string | null): Promise<SearchResults>;
@@ -98,13 +98,13 @@ export interface Context {
 
 export interface RequestOptions {
   method?: string;
-  /** Arrays repeat the key; undefined values are left out. */
+  /** An array repeats the key. Undefined and null values are left out. */
   query?: Record<string, string | number | boolean | undefined | null | readonly (string | number)[]>;
   headers?: Record<string, string>;
   body?: string;
-  /** Keep a successful GET on the device for this long. */
+  /** How long a successful GET request is cached on the device. */
   cacheSeconds?: number;
-  /** For one of many, such as a lookup for every row of a list: they leave a third of your `rateLimits` to whatever is opened meanwhile. */
+  /** For low-priority requests, such as one per row of a list. They leave a third of `rateLimits` free for pages that the user opens meanwhile. */
   canWait?: boolean;
 }
 
@@ -115,45 +115,45 @@ export type TrackingStatus = "reading" | "rereading" | "completed" | "onHold" | 
 export type Priority = "low" | "medium" | "high";
 export interface Tracking {
   status: TrackingStatus;
-  /** Label of the last chapter read, such as "12.5". */
+  /** The label of the last read chapter, such as "12.5". */
   chapter?: string | null;
   volume?: string | null;
   score?: number | null;
-  // Fill in what is under `keeps` in the manifest's `tracking`. In `save`, null and empty stand for something that the reader
-  // took away. Undefined comes from older apps, which know nothing about it: leave it as it is.
-  /** "2026-03-18", or "2026-03" and "2026" when the site knows no more. */
+  // The following fields are only used if they are listed in `keeps` in the manifest. In `save`, null and empty values mean that the user
+  // cleared the field. Undefined comes from older versions of the app and must not change the value on the site.
+  /** "2026-03-18", or "2026-03" and "2026" for partial dates. */
   startedAt?: string | null;
   finishedAt?: string | null;
-  /** How many times the reader read it again. */
+  /** The number of times the user has reread the series. */
   rereads?: number | null;
   note?: string | null;
-  /** Others don't see it in the reader's library. */
+  /** Whether the entry is hidden from other users of the site. */
   private?: boolean;
-  /** The names of the reader's own lists that it is in. A name that the site doesn't know yet is a new list. */
+  /** The names of the custom lists that contain the series. `save` creates lists that don't exist yet. */
   lists?: string[];
   priority?: Priority | null;
 }
-/** `tracking` in the manifest. */
+/** The type of `tracking` in the manifest. */
 export interface TrackingOptions {
   statuses: TrackingStatus[];
   score?: { min: number; max: number; step: number };
   volumes?: boolean;
-  /** What else the site has a place for. The app doesn't ask for anything that isn't here. */
+  /** The additional fields that the site supports. The app only offers these. */
   keeps?: ("startedAt" | "finishedAt" | "rereads" | "note" | "private" | "lists" | "priority")[];
-  /** A series can be in one of the reader's lists at most. */
+  /** Whether a series can be on one custom list at most. */
   oneList?: boolean;
-  /** Others can read notes, which the app then says. */
+  /** Whether other users of the site can read notes. The app shows a warning. */
   openNotes?: boolean;
 }
 export interface LibraryEntry {
-  /** `chapter` and `updatedAt` describe the newest release. */
+  /** The series. `chapter` and `updatedAt` are about its latest release. */
   item: SeriesItem;
   tracking: Tracking;
   /** ISO 8601 */
   updatedAt?: string;
-  /** ISO 8601. When the progress last changed. */
+  /** When the progress was last changed (ISO 8601). */
   readAt?: string;
-  /** ISO 8601. When the reader added it. */
+  /** When the user added the series (ISO 8601). */
   addedAt?: string;
 }
 
@@ -162,7 +162,7 @@ export interface LibraryEntry {
 export interface PageRef { id: string; title?: string; params?: Record<string, string> }
 export interface Page {
   title?: string; tabs?: Choice[]; sections: Section[];
-  /** On the page of an author: the id of the section with all their works. Readers can follow them then, and the app says when there is a new one. */
+  /** On the page of an author: the id of the section with all works. The user can then follow the author and is notified about new works. */
   follow?: string;
 }
 export interface Choice { id: string; title: string }
@@ -170,35 +170,35 @@ export interface Choice { id: string; title: string }
 export interface Section {
   id: string;
   title?: string;
-  /** How many there are, after the title. */
+  /** The number of items, shown after the title. */
   count?: string;
-  /** Marks a heading in styles where those are strips. For one or two on a page. */
+  /** The color of the heading in styles that draw headings as strips. Use it for one or two sections per page. */
   accent?: Color;
   subtitle?: string;
   selectors?: Selector[];
   seeAll?: Action;
-  /** One of the page's tabs. Without it, the section sits above the tabs. */
+  /** The id of the tab that contains the section. Sections without a tab are above the tabs. */
   tab?: string;
-  /** The shape that its content will have. Otherwise `rail`. */
+  /** The shape of the content, shown while the section loads. The default is `rail`. */
   placeholder?: Shape;
-  /** Content you already have. Without it, the app calls `section`. */
+  /** The content, if it is already available. Otherwise the app calls `section`. */
   component?: Component;
-  /** Draws it in another of the app's styles than the rest of the page. */
+  /** Draws the section in a different style than the rest of the page. */
   style?: Style;
-  /** Left out until a reader adds it on the page's edit screen. */
+  /** Whether the section is hidden until the user adds it on the page's edit screen. */
   optional?: boolean;
-  /** It has a `cursor` for as long as someone scrolls. It always goes last, and there should be one at most. Lists elsewhere get a button for more. */
+  /** Whether the section loads more items while the user scrolls. It is always shown last, so a page should have one at most. Other sections get a button to load more. */
   endless?: boolean;
 }
 /**
- * How the app draws components. `theme.style` in the manifest is for all pages. Every component works in every style, and readers can pick another.
+ * How the app draws components. `theme.style` in the manifest sets the style of all pages. Every component works in every style, and the user can choose another one.
  * - `round`: covers with titles below, capsules, filled boxes. Like Comick.
  * - `square`: series in bordered boxes, with type, status and score on the cover; square buttons, underlined tabs. Like MangaBaka.
- * - `poster`: titles on the covers, large numbers in rankings, series pages with a wide picture. Like Webtoon and Manta.
- * - `soft`: filled boxes with large corners, headers in the middle. Like Kakao and Tappytoon.
- * - `banner`: a wide picture with the title, and the cover standing over its edge; tabs in a strip. Like AniList and Kitsu. Give the header `art`.
+ * - `poster`: titles on the covers, large numbers in rankings, series pages with a wide image. Like Webtoon and Manta.
+ * - `soft`: filled boxes with large corner radius, centered headers. Like Kakao and Tappytoon.
+ * - `banner`: a wide image with the title, overlapped by the cover; tabs in a strip. Like AniList and Kitsu. Headers should have `art`.
  * - `index`: dense, headings as strips, striped lists, scores on covers. Like MangaUpdates and Shikimori.
- * - `outline`: thin lines, choices with a tint, a soft glow at the top. Like Hikka.
+ * - `outline`: thin lines, tinted selections, a soft glow at the top. Like Hikka.
  */
 export type Style = "round" | "square" | "poster" | "soft" | "banner" | "index" | "outline" | (string & {});
 export interface Selector {
@@ -206,107 +206,107 @@ export interface Selector {
   options: Choice[];
   selected?: string;
   /**
-   * `chips` are loose, and tapping the chosen one goes back to the first option, which isn't shown: make that one "All".
-   * `heading` replaces the section's title, such as "Trending" and "New" next to each other.
-   * `search` is a field to type in: `selected` has the text. Its only option is `{ id: "", title: "Search the forum" }`, for the empty field.
+   * `chips` don't show the first option, which should mean "All". Tapping the selected chip returns to it.
+   * `heading` replaces the section's title with the options, such as "Trending" and "New" next to each other.
+   * `search` is a text field, whose text is passed in `selected`. Its only option is the placeholder, such as `{ id: "", title: "Search the forum" }`.
    */
   style?: "tabs" | "menu" | "chips" | "heading" | "search";
 }
 export interface SectionContent { component: Component; cursor?: string | null }
 
 /**
- * What a tracker knows about a series. The app makes the page: it picks the components, the headings in the reader's language, the tabs and
- * the order. Nearly everything is optional, and what is missing takes no room.
+ * The data of a series. The app builds the page from it: it chooses the components, the headings in the user's language, the tabs and
+ * the order. Nearly all fields are optional, and missing ones are left out of the page.
  */
 export interface SeriesForm extends SeriesInfo {
-  /** For the headings, such as "uk". Only for trackers that show everything in the language of their site; otherwise it is the app's. */
+  /** The language of the headings, such as "uk", for trackers that show everything in the language of their site. The default is the app's language. */
   language?: string;
-  // The header
-  /** In the language it was made in, or another name. */
+  // Header
+  /** The original title or another title. */
   otherTitle?: string;
-  /** Country of `otherTitle`: two letters. */
+  /** The country code of `otherTitle`. */
   flag?: string;
-  /** All names, by language. */
+  /** All titles, grouped by language. */
   names?: ChipGroup[];
-  /** A wide picture, for styles with one across the page. */
+  /** A wide image, for styles that show one at the top of the page. */
   art?: string;
-  /** Such as "Manhwa". */
+  /** The type of the series, such as "Manhwa". */
   kind?: Chip;
-  /** Whom it is for, such as "Seinen". */
+  /** The demographic, such as "Seinen". */
   audience?: Chip[];
   status?: Publication;
-  /** The site's own word for it, when the app's isn't good enough. */
+  /** The site's own name for the status, if the app's name isn't precise enough. */
   statusText?: string;
-  /** What it is rated, such as "erotica". */
+  /** The content rating, such as "erotica". */
   warning?: string;
   licensed?: boolean;
-  /** Years. */
+  /** The first and the last year of publication. */
   started?: string;
   ended?: string;
-  /** Instead of the years, such as whole dates. */
+  /** Replaces the years, for example with full dates. */
   published?: string;
-  /** More to know at first sight. Only some styles show them. */
+  /** Additional facts in the header. Only some styles show them. */
   highlights?: Chip[];
-  /** With pictures, they get a section of their own. */
+  /** If they have images, writers and artists are shown in a separate section. */
   writers?: Person[];
   artists?: Person[];
-  /** The ones for the website and for sharing come from `url`. */
+  /** Additional buttons. The app creates the buttons for the website and for sharing from `url`. */
   buttons?: ActionButton[];
 
   // Numbers
-  score?: { value: string; /** With more digits, for where it says how it came about. */ exact?: string; votes?: number; /** Without weighting, if that is something else. */ average?: string; /** In the order to show them in. */ counts?: { label: string; count: number }[]; note?: string };
-  /** What several sites think of it. */
+  score?: { value: string; /** The score with more digits, for the score details. */ exact?: string; votes?: number; /** The unweighted average, if it differs from the score. */ average?: string; /** The number of votes per score, in display order. */ counts?: { label: string; count: number }[]; note?: string };
+  /** The scores on several sites. */
   ratings?: Stat[];
   rank?: number;
   readers?: number;
-  /** All there will be. */
+  /** The total number, if it is known. */
   chapterCount?: number;
   volumeCount?: number;
-  /** When they aren't just the numbers of them, such as "12.5". */
+  /** The label of the last chapter and volume if it differs from the count, such as "12.5". */
   finalChapter?: string;
   finalVolume?: string;
   numbers?: Stat[];
-  /** How many have it on which of their lists. `title` instead of the app's word, or for a list without a `status`. */
+  /** The number of users per list. `title` replaces the app's name of the status, and is required for a list without a `status`. */
   lists?: { status?: TrackingStatus; title?: string; count: number }[];
 
-  // The rest
-  /** `||` hides what gives something away. */
+  // Content
+  /** The description. Text between `||` is a spoiler. */
   description?: string;
   genreLinks?: Chip[];
-  /** Facts that nothing else here is for. Rows without a value are left out. */
+  /** Facts that don't fit any other field. Rows without a value are left out. */
   details?: MetadataRow[];
   tags?: Chip[];
-  /** Tags that give something of the story away. They only show after a tap. */
+  /** Tags that are spoilers. They are hidden until the user taps them. */
   spoilerTags?: Chip[];
-  /** Instead of `tags`. */
+  /** Replaces `tags`, if tags have groups. */
   tagGroups?: ChipGroup[];
-  /** A few pages, to see what it looks like. Give `full`, and leave out what gives something away. */
+  /** A few pages as a preview. They should have `full` and contain no spoilers. */
   samples?: Picture[];
   characters?: Person[];
   links?: MetadataRow[];
-  /** Instead of `links`, in columns. */
+  /** Replaces `links`, shown in columns. */
   linkGroups?: ChipGroup[];
   related?: SeriesItem[];
   recommended?: SeriesItem[];
   alike?: SeriesItem[];
   reviews?: Comment[];
-  /** Languages that the tracker has chapters in. The app calls `chapters`. */
+  /** The languages for which the tracker lists chapters. The app then calls `chapters`. */
   chapters?: string[];
 
-  /** What is different about some of the parts. */
+  /** Options that change individual parts. */
   parts?: Partial<Record<SeriesPart, SeriesPartOptions>>;
-  /** What only this tracker has. */
+  /** Additional sections that the app doesn't provide. */
   extras?: Section[];
-  /** Parts above the tabs. Otherwise `numbers` and `ratings`. */
+  /** The parts above the tabs. The default is `numbers` and `ratings`. */
   above?: (SeriesPart | (string & {}))[];
-  /** Only to have another order than usual, or parts that don't show by themselves: `scores`. Ids of `extras` can be in it. */
+  /** Replaces the default tabs, to change the order or to include `scores`, which isn't shown by default. Can contain ids of `extras`. */
   tabs?: { id: string; title?: string; parts: (SeriesPart | (string & {}))[] }[];
 }
 export type SeriesPart =
   | "numbers" | "ratings" | "description" | "samples" | "characters" | "authors" | "details" | "tags" | "scores" | "lists" | "links"
   | "chapters" | "releases" | "covers" | "related" | "recommended" | "alike" | "reviews" | "comments";
 export interface SeriesPartOptions {
-  /** The app asks `section` for this id later. For what takes another request. */
+  /** For parts that need another request: the id with which the app calls `section`. */
   load?: string;
   title?: string;
   count?: string;
@@ -326,131 +326,131 @@ export interface SeriesInfo {
   cover?: string;
   url?: string;
   latestChapter?: string;
-  /** How its pages are meant to be read; `vertical` is one long strip. Readers can change it. */
+  /** The default reading mode. `vertical` is long strip. The user can change it. */
   reading?: "rightToLeft" | "leftToRight" | "vertical";
   mature?: boolean;
-  /** Like in `SeriesItem`. */
+  /** The same as in `SeriesItem`. */
   genres?: string[];
   country?: string;
   titles?: Titles;
 }
 
 export interface Cover {
-  /** As large as you have it. */
+  /** The largest available size. */
   image: string;
   /** A smaller copy, about 500 pixels wide. */
   thumbnail?: string;
-  /** Which one it is, such as "Volume 4 · Korean". */
+  /** The label, such as "Volume 4 · Korean". */
   label?: string;
 }
 
-/** Every upload in one language, newest chapter first. The app merges uploads of the same chapter. */
+/** All uploads in one language, newest chapter first. The app merges uploads of the same chapter. */
 export interface ChapterUploads {
   uploads: Upload[];
-  /** Numbers start again at 1 in every volume. */
+  /** Whether chapter numbers restart at 1 in every volume. */
   volumesRestart?: boolean;
 }
 export interface Upload {
   id: string;
-  /** A label such as "12.5" */
+  /** The label, such as "12.5". */
   number?: string;
   volume?: string;
   title?: string;
-  /** With a `page`, the app offers what else is from them. */
+  /** The groups that released the chapter. The app links to the `page` of a group, if it has one. */
   groups?: (string | ReleaseGroup)[];
-  /** From the publisher rather than from fans. */
+  /** Whether the chapter was released by the publisher. */
   official?: boolean;
-  /** ISO 8601 in UTC, as `Date.toISOString()` writes it. */
+  /** The release date in ISO 8601 (UTC), as returned by `Date.toISOString()`. */
   releasedAt?: string;
   url?: string;
   stats?: Stat[];
 }
 
-/** Whoever made a release. */
+/** The group that released a chapter. */
 export interface ReleaseGroup { name: string; page?: PageRef }
 
 // ---- Components ----
 
 /**
- * Each says what is in it. `layout` is how it is laid out, and the style how it looks. Leave out what you don't have: it isn't drawn then.
- * With a `fallback`, a component can be one that older versions of the app don't know.
+ * The type says what a component contains, `layout` how its content is arranged, and the style how it looks. Missing fields aren't drawn.
+ * A `fallback` allows using components that older versions of the app don't support.
  */
 export type Component = {
-  /** What versions of the app draw that don't know this one. */
+  /** The component that versions of the app draw which don't support this one. */
   fallback?: Component;
 } & (
-  /** Series, in any way there is to list them. `items`, or `groups` with a heading each, such as days. */
+  /** A list of series, either as `items` or as `groups` with a heading each, such as days. */
   | {
       type: "series"; items?: SeriesItem[]; groups?: SeriesGroup[];
-      /** Otherwise `rail`. */
+      /** The default is `rail`. */
       layout?: SeriesLayout;
-      /** For `rail`: how large the covers are, and whether they are numbered. */
+      /** For `rail`: the size of the covers, and whether they are numbered. */
       size?: "small" | "medium" | "large"; ranked?: boolean;
-      /** For `columns`: how many are in one. Otherwise 3. */
+      /** For `columns`: the number of rows per column. The default is 3. */
       rows?: number;
-      /** For `updates`: a heading for each day. */
+      /** For `updates`: whether each day has a heading. */
       days?: boolean;
-      /** Instead of `items`: the app fills it in from the reader's library, and hides the section while there is nothing to show. */
+      /** Replaces `items` with series from the user's library. The section is hidden while it is empty. `leftAlone` contains series that weren't read for some months. */
       library?: "newChapters" | "history" | "leftAlone";
     }
-  /** Things made of several series, each with a few covers. `list` has room for who made it and what they say. `tiles` are wide, for a handful of things to browse by. */
+  /** Collections of series, each with a few covers. `list` also shows the author and the text. `tiles` are wide, for a small number of categories. */
   | { type: "collections"; items: Collection[]; layout?: "rail" | "grid" | "list" | "tiles" }
-  /** Places to go to. `cards` are pictures with the title on them, `slim` ones are low and as wide as the screen, and `articles` have room for a text. `items` is short for one group. */
+  /** Links. `cards` are images with the title on them, `slim` ones are low and as wide as the screen, and `articles` also show a text. `items` is short for a single group. */
   | { type: "links"; items?: Link[]; groups?: LinkGroup[]; layout?: "list" | "cards" | "slim" | "articles" }
-  /** `row` goes sideways, `columns` puts two next to each other. Shows `limit` of each group before "+N". `items` is short for one group. */
+  /** Chips. `row` scrolls horizontally, `columns` shows two groups next to each other. Each group shows up to `limit` chips and "+N". `items` is short for a single group. */
   | { type: "chips"; items?: Chip[]; groups?: ChipGroup[]; layout?: "wrap" | "row" | "columns"; limit?: number }
-  /** Some styles show `facts` and `people`, others `badges` and `details`: give both. */
+  /** The header of a series. Some styles show `facts` and `people`, others `badges` and `details`, so all of them should be filled in. */
   | {
       type: "header"; title: string; subtitle?: string; cover?: string; badges?: Badge[]; details?: string[];
       facts?: Chip[]; people?: Chip[];
-      /** Country of the subtitle: two letters. */
+      /** The country code of the subtitle. */
       flag?: string;
-      /** All names, by language. */
+      /** All titles, grouped by language. */
       titles?: ChipGroup[];
-      /** A wide picture, for styles with one across the page. */
+      /** A wide image, for styles that show one at the top of the page. */
       art?: string;
     }
-  /** Characters or authors, with pictures. */
+  /** Characters or authors with images. */
   | { type: "people"; items: Person[]; layout?: "rail" | "grid" }
   /**
-   * `strip` is for up to four, `sites` for what several sites think, with their icons, and `boxes` for large ones with their `growth`.
-   * The others draw each `amount`: `bars`, `columns` for up to twelve in an order, such as scores, and `stack` for parts of a whole.
+   * Statistics. `strip` is for up to four values, `sites` for scores on several sites with their icons, and `boxes` for large values with `growth`.
+   * The other layouts are charts of `amount`: `bars`, `columns` for up to twelve ordered values such as scores, and `stack` for shares of a total.
    */
   | { type: "numbers"; items: Stat[]; layout?: "strip" | "sites" | "boxes" | "bars" | "columns" | "stack" }
-  /** Names and what belongs to them. */
+  /** Rows with a label and a value. */
   | { type: "facts"; rows: MetadataRow[] }
-  /** `box` is something to know, next to what the page is about. `page` says why there is nothing else. */
+  /** A text. `box` is for notices. `page` fills an empty page and explains why there is no content. */
   | { type: "text"; text?: string; title?: string; icon?: Icon; button?: ActionButton; tone?: "plain" | "info" | "good" | "warning"; layout?: "plain" | "box" | "page" }
-  /** Stands at the top of a page and says what it is about, such as a list that someone made. `note` is such as "16 series · 4 followers". */
-  | { type: "text"; layout: "intro"; title: string; text?: string; image?: string; /** The image is of something for adults only. */ mature?: boolean; /** Who made it. */ by?: Chip[]; note?: string; /** ISO 8601 */ updatedAt?: string; buttons?: ActionButton[] }
+  /** The introduction at the top of a page, for example of a user's list. `note` is a short summary such as "16 series · 4 followers". */
+  | { type: "text"; layout: "intro"; title: string; text?: string; image?: string; /** Whether the image is from a series for adults. */ mature?: boolean; /** The author. */ by?: Chip[]; note?: string; /** ISO 8601 */ updatedAt?: string; buttons?: ActionButton[] }
   /**
-   * `thread` is in reading order: every comment, then its answers. `votes` is for opinions of a sentence, with their `likes` in front.
-   * `reviews` has a box for each, and `cards` go sideways and lead to their `series`.
+   * Comments. `thread` is in reading order: every comment is followed by its replies. `votes` is for short opinions with their `likes` in front.
+   * `reviews` shows a box for each comment. `cards` scroll horizontally and link to their `series`.
    */
   | { type: "comments"; items: Comment[]; layout?: "thread" | "votes" | "reviews" | "cards" }
-  /** Covers and other pictures of one series. */
+  /** Covers and other images of a series. */
   | { type: "pictures"; items: Picture[]; layout?: "rail" | "grid" }
   | { type: "buttons"; buttons: ActionButton[] }
-  /** The app calls `chapters` for the reader's language, which must be one of `languages`. */
+  /** The chapter list. The app calls `chapters` with the user's language if it is one of `languages`. */
   | { type: "chapters"; series: string; languages: string[] }
 );
 
 /**
- * Sideways: `rail` for covers, `large` for one card at a time, `full` from edge to edge with a counter, `focus` with the cover in the middle
- * larger than its neighbours, and `columns` of a few numbered rows. Down the page: `grid` for covers, and rows that are `compact`, `rows` with
- * a large cover and more about each, `ranking` with a number in front, or `updates` with the chapter and its age.
+ * Horizontal: `rail` for covers, `large` for one card at a time, `full` from edge to edge with a counter, `focus` with the middle cover
+ * larger than the others, and `columns` of a few numbered rows. Vertical: `grid` for covers, `compact` rows, `rows` with
+ * a large cover and more details, `ranking` with a number in front, and `updates` with the chapter and its age.
  */
 export type SeriesLayout = "rail" | "large" | "full" | "focus" | "columns" | "grid" | "compact" | "rows" | "ranking" | "updates";
-/** What stands there while a section loads: the `layout` of series, or any other component without its content. The app fills it with grey bars. */
+/** The placeholder while a section loads: a `layout` of series, or any other component without its content. The app draws it as gray bars. */
 export type Shape = SeriesLayout | "none" | (Component extends infer C ? (C extends { type: string } ? Partial<Omit<C, "type">> & Pick<C, "type"> : never) : never);
 export interface SeriesGroup { title: string; subtitle?: string; items: SeriesItem[] }
 
 export interface SeriesItem {
   id: string;
   title: string;
-  /** In the language it was made in. Shows below the title in lists. */
+  /** The original title, shown below the title in lists. */
   originalTitle?: string;
-  /** To find library entries by. Not shown. */
+  /** Other titles for searching the library. They aren't shown. */
   otherTitles?: string[];
   cover?: string;
   subtitle?: string;
@@ -458,92 +458,92 @@ export interface SeriesItem {
   badges?: Badge[];
   stats?: Stat[];
   tags?: string[];
-  /** All of them, by their titles in the search filter called `genres`. Readers can give each a colour. */
+  /** All genres, spelled like the options of the search filter `genres`. The user can assign colors to genres and hide them. */
   genres?: string[];
   chapter?: string;
-  /** Who released `chapter`. Only `updates` shows them. */
+  /** The groups that released `chapter`. Only shown in the layout `updates`. */
   by?: Chip[];
   /** ISO 8601 */
   updatedAt?: string;
-  /** For adults only. Readers can have its cover blurred in lists. */
+  /** Whether the series is for adults. The user can choose to blur such covers in lists. */
   mature?: boolean;
-  /** Such as "Manhwa". Styles with facts on covers show this, `status` and `score`. */
+  /** The type, such as "Manhwa". Some styles show it on the cover together with `status` and `score`. */
   kind?: string;
   status?: Publication;
   score?: string;
-  /** Why it is in this list, such as "976 readers". */
+  /** The reason why the series is in this list, such as "976 readers". */
   note?: string;
-  /** Places it moved up in a ranking, or down when below 0. */
+  /** The number of ranks gained, or lost if negative. */
   change?: number;
-  /** Its place in the site's own ranking. `ranked` lists count by themselves without it. */
+  /** The rank on the site. Without it, `ranked` lists are numbered from 1. */
   rank?: number;
-  /** What it is to the series whose page it is on, such as "Sequel". */
+  /** The relation to the series on whose page it is shown, such as "Sequel". */
   relation?: string;
-  /** The same for the app itself, which collects the sequels of what someone has finished. */
+  /** The relation as a fixed value. The app uses it to suggest sequels of completed series. */
   relationKind?: RelationKind;
-  /** Among `recommended`: how many readers stand behind it. The app adds them up for its own suggestions. */
+  /** In `recommended`: the number of users who recommend the series. The app uses it for its own suggestions. */
   votes?: number;
-  /** Where it was made: two letters, such as "KR". Readers choose the language of titles for each. */
+  /** The country of origin as a country code, such as "KR". The user can choose the language of titles for each country. */
   country?: string;
   titles?: Titles;
-  /** In a list that someone made: how far they are with it. Rows show it, with `chapter` and `total` as "12 / 40". */
-  progress?: { status?: TrackingStatus; chapter?: string; /** The latest chapter there is. */ total?: string; score?: string; /** When its latest chapter came out or when they last read it, as on the site. ISO 8601 */ updatedAt?: string };
-  /** In library entries: facts to filter by, such as `{ Type: "Manhwa" }`. The app makes a menu for each name. */
+  /** In a user's list: the progress of that user. `chapter` and `total` are shown as "12 / 40". */
+  progress?: { status?: TrackingStatus; chapter?: string; /** The latest chapter of the series. */ total?: string; score?: string; /** When the latest chapter was released or read, depending on the site (ISO 8601). */ updatedAt?: string };
+  /** In library entries: properties to filter by, such as `{ Type: "Manhwa" }`. The app shows a menu for each of them. */
   facets?: Record<string, string>;
 }
-/** The same title in the ways that readers can choose between. Leave out what you aren't sure of: `title` stands there then. */
+/** The versions of the title from which the user can choose. Uncertain ones should be left out, so that `title` is shown instead. */
 export interface Titles {
   english?: string;
-  /** Such as "Sousou no Frieren". */
+  /** The title in Latin letters, such as "Sousou no Frieren". */
   romanized?: string;
-  /** In the letters of where it was made. */
+  /** The title in the original script. */
   original?: string;
 }
 export type RelationKind = "sequel" | "prequel" | "sideStory" | "spinOff" | "parent" | "alternative" | "adaptation" | "other";
 export type Publication = "releasing" | "completed" | "hiatus" | "cancelled" | "upcoming";
 export interface Badge { text: string; accent?: Color }
 export interface Stat {
-  /** As it is written. Only `amount` can do without. */
+  /** The formatted value. Only optional if there is an `amount`. */
   value?: string;
-  /** What it counts, or the name of the site it is from. */
+  /** The name of the statistic, or of the site in the layout `sites`. */
   label?: string;
   icon?: Icon;
-  /** Address of a small square picture, such as a site's icon. */
+  /** The address of a small square image, such as a site's icon. */
   image?: string;
   note?: string;
-  /** Opens when the number is tapped. */
+  /** The score details that open when the value is tapped. */
   scores?: Scores;
-  /** Places a rank moved up, or down when below 0. */
+  /** The number of ranks gained, or lost if negative. */
   change?: number;
-  /** How it moved, with a sign, such as "+8.4%". */
+  /** The formatted change with a sign, such as "+8.4%". */
   growth?: string;
-  /** For bars. */
+  /** The numeric value for charts. */
   amount?: number;
   accent?: Color;
   action?: Action;
 }
-/** How a rating came about. */
+/** The details of a score. */
 export interface Scores {
   main: string;
-  /** Without weighting, if that is something else. */
+  /** The unweighted average, if it differs from the score. */
   average?: string;
-  /** Highest first. */
+  /** The number of votes per score, highest score first. */
   counts: { label: string; count: number }[];
   note?: string;
 }
 export interface Chip {
   text: string;
   icon?: Icon;
-  /** Address of a small square picture, such as a site's icon. PNG, JPEG, WebP or ICO. A metadata row with several of these shows only the pictures. */
+  /** The address of a small square image, such as a site's icon (PNG, JPEG, WebP or ICO). A row with several of them only shows the images. */
   image?: string;
-  /** Country whose flag goes with it: two letters, such as "KR". */
+  /** The country code of a flag, such as "KR". */
   flag?: string;
   accent?: Color;
-  /** Smaller, before the text, such as what a tag belongs to. */
+  /** Small text before the main text, such as the category of a tag. */
   detail?: string;
-  /** How much it matters: 1 to 3. */
+  /** The importance from 1 to 3. */
   weight?: number;
-  /** After the text, such as how many people chose a tag. */
+  /** Shown after the text, such as the number of votes for a tag. */
   count?: string;
   action?: Action;
 }
@@ -551,13 +551,13 @@ export interface ChipGroup { title?: string; chips: Chip[] }
 export interface Collection {
   title: string;
   subtitle?: string;
-  /** Such as "16 series". */
+  /** A short summary such as "16 series". */
   note?: string;
-  /** Addresses of a few covers: 3, or 5 to 7 for `tiles`. */
+  /** The addresses of 3 covers, or 5 to 7 for `tiles`. */
   covers?: string[];
-  /** Whether one of them is of a series for adults only. */
+  /** Whether one of the covers is from a series for adults. */
   mature?: boolean;
-  /** Who made it and what they say. Only `list` shows them. */
+  /** The author and the description. Only shown in the layout `list`. */
   author?: string;
   avatar?: string;
   text?: string;
@@ -569,7 +569,7 @@ export interface Collection {
 export interface Person {
   name: string;
   image?: string;
-  /** Such as "Main" or "Story & Art". */
+  /** The role, such as "Main" or "Story & Art". */
   detail?: string;
   note?: string;
   action?: Action;
@@ -579,15 +579,15 @@ export interface Link {
   subtitle?: string;
   icon?: Icon;
   image?: string;
-  /** On the right, such as a count. */
+  /** Shown on the right, such as a count. */
   note?: string;
-  /** How an article begins. */
+  /** The beginning of an article. */
   text?: string;
-  /** Who published it. */
+  /** The publisher of an article. */
   source?: string;
   /** ISO 8601 */
   createdAt?: string;
-  /** The image is of something for adults only. Readers can have it blurred. */
+  /** Whether the image is from a series for adults. The user can choose to blur it. */
   mature?: boolean;
   action: Action;
 }
@@ -596,39 +596,39 @@ export interface Picture {
   image: string;
   caption?: string;
   flag?: string;
-  /** The same as large as there is. Tapping one with this opens it and its neighbours; otherwise the covers of the series open. */
+  /** The largest version of the image. Tapping opens a viewer with all images that have one. Without it, tapping opens the covers of the series. */
   full?: string;
 }
 export interface ActionButton { title: string; icon?: Icon; prominent?: boolean; action: Action }
 export interface MetadataRow { label: string; value?: string; chips?: Chip[] }
-/** What someone wrote: a comment, an answer to one, or a review. */
+/** A comment, a reply or a review. */
 export interface Comment {
   author: string;
   avatar?: string;
   title?: string;
-  /** May have simple Markdown. What is between `||` stays hidden until it is tapped, here as in descriptions. */
+  /** The text, which can contain simple Markdown. Text between `||` is hidden until the user taps it, like in descriptions. */
   text?: string;
-  /** Already formatted, such as "8/10". */
+  /** The formatted score, such as "8/10". */
   score?: string;
-  /** Scores for parts of it, such as "Drawing" and "9". */
+  /** The scores of individual aspects, such as "Drawing" and "9". */
   parts?: { label: string; value: string }[];
   opinion?: "positive" | "neutral" | "negative";
-  /** The site's own word for it. */
+  /** The site's own name for the opinion. */
   opinionText?: string;
-  /** How far the writer is, such as "Completed". */
+  /** The reading status of the author, such as "Completed". */
   status?: string;
   createdAt?: string;
   likes?: number;
-  /** Instead of `likes`, for sites that count both. */
+  /** Replaces `likes` on sites that count both. */
   upvotes?: number;
   downvotes?: number;
-  /** How many answered. */
+  /** The number of replies. */
   replies?: number;
-  /** `aspect` is width divided by height. */
+  /** The images. `aspect` is width divided by height. */
   images?: { url: string; aspect?: number }[];
-  /** 0, or how far down it answers another one. */
+  /** The nesting level of a reply. Top-level comments have 0. */
   depth?: number;
-  /** What it is about, when the list mixes several. */
+  /** The series that the comment is about, in lists about several series. */
   series?: SeriesItem;
 }
 
@@ -639,28 +639,28 @@ export type Action =
   | { type: "openUrl"; url: string }
   | { type: "share"; url: string };
 
-/** Unknown icons are simply not drawn. */
+/** Icons that a version of the app doesn't know aren't drawn. */
 export type Icon =
   | "home" | "clock" | "star" | "heart" | "bookmark" | "trophy" | "book" | "link" | "share" | "globe" | "flame"
   | "sparkles" | "calendar" | "person" | "chat" | "list" | "play" | "check" | "warning" | "search" | "chart" | "thumbsUp"
   | "compass" | "crown" | "pause" | "seal" | "pencil" | "shuffle" | "info" | "stack" | "news" | "up" | "down" | "grid" | "scale";
 
-/** A colour token from the manifest's theme, including your own. */
+/** A color from the manifest's theme, including additional ones that the theme defines. */
 export type Color =
   | "background" | "card" | "fill" | "border" | "text" | "mutedText" | "primary" | "onPrimary" | "link"
   | "destructive" | "positive"
-  /** Behind the top of the first page of a tab, and the text on it. */
+  /** The background of the top bar on the first page of a tab, and the text on it. */
   | "bar" | "onBar"
-  /** For marks of a status in the library. Usually made from the others. */
+  /** The colors of the reading statuses. By default they are derived from the other colors. */
   | "reading" | "planned" | "completed" | "onHold" | "dropped" | (string & {});
 
 // ---- Search ----
 
-export interface SearchResults { items: SeriesItem[]; cursor?: string | null; /** What to know about these, such as that the site only gives the first hundred. */ note?: string }
+export interface SearchResults { items: SeriesItem[]; cursor?: string | null; /** A notice about the results, for example that the site only returns the first hundred. */ note?: string }
 export interface FilterOption { id: string; title: string; group?: string }
 export type Filter =
   | { type: "text"; id: string; title: string }
-  /** The first option is the default and is never sent. */
+  /** The first option is the default and isn't passed to `query`. */
   | { type: "select"; id: string; title: string; options: FilterOption[] }
   | { type: "multiSelect"; id: string; title: string; options: FilterOption[]; canExclude?: boolean }
   | { type: "toggle"; id: string; title: string }

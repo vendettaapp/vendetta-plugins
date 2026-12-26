@@ -1,49 +1,68 @@
 import type * as V from "../../sdk/vendetta";
-import { chosen, option } from "../../shared/filters";
+import { readFilters, option } from "../../shared/filters";
 import { unique } from "../../shared/text";
-import { thisYear } from "../../shared/time";
-import { AUDIENCES, GENRES, REGIONS, SOURCES, type Wanted, find, gather, mature } from "./api";
-import { allowed, detailedItem, isVolume } from "./mapping";
-import { type Word, say } from "./texts";
+import { currentYear } from "../../shared/time";
+import { AUDIENCES, GENRES, REGIONS, SOURCES, type SearchOptions, searchSeries, collectPages, allowsMature } from "./api";
+import { isAllowed, toDetailedItem, isVolume } from "./mapping";
+import { type TextKey, translator } from "./texts";
 
-const VOTES = ["10", "50", "100", "500", "1000"];
+const VOTE_COUNTS = ["10", "50", "100", "500", "1000"];
 
 export function filters(ctx: V.Context): V.Filter[] {
-  const t = say(ctx);
-  const choice = (id: string, title: Word, list: Word[]): V.Filter => ({ type: "select", id, title: t(title), options: [option("", t("any")), ...list.map((w) => option(w, t(w)))] });
+  const translate = translator(ctx);
+  const selectFilter = (id: string, title: TextKey, tags: TextKey[]): V.Filter => ({
+    type: "select", id, title: translate(title), options: [option("", translate("any")), ...tags.map((w) => option(w, translate(w)))],
+  });
   return [
-    { type: "select", id: "sort", title: t("sort"), options: [option("", t("bestMatch")), option("heat", t("byHeat")), option("rank", t("byRank")), option("score", t("byScore"))] },
-    // From here on as the site has them.
-    choice("format", "系列", ["系列", "单行本"]),
-    choice("source", "source", SOURCES),
-    { type: "multiSelect", id: "genres", title: t("genres"), options: GENRES.map((g) => option(g, t(g))) },
-    choice("audience", "audience", AUDIENCES),
-    choice("region", "region", Object.values(REGIONS)),
-    choice("status", "progress", ["连载中", "已完结"]),
-    { type: "range", id: "year", title: t("time"), min: 1950, max: thisYear() + 1 },
-    { type: "range", id: "score", title: t("score"), min: 0, max: 10, step: 0.5 },
-    { type: "select", id: "votes", title: t("votes"), options: [option("", t("any")), ...VOTES.map((n) => option(n, `≥ ${n}`))] },
-    { type: "text", id: "tag", title: t("userTag") },
-    { type: "toggle", id: "volumes", title: t("withVolumes") },
-    ...(mature(ctx) ? [{ type: "select" as const, id: "content", title: t("mature"), options: [option("", t("any")), option("true", t("only")), option("false", t("none"))] }] : []),
+    {
+      type: "select", id: "sort", title: translate("sort"),
+      options: [
+        option("", translate("bestMatch")), option("heat", translate("byHeat")), option("rank", translate("byRank")),
+        option("score", translate("byScore")),
+      ],
+    },
+    // The option ids below are the site's own tags.
+    selectFilter("format", "系列", ["系列", "单行本"]),
+    selectFilter("source", "source", SOURCES),
+    { type: "multiSelect", id: "genres", title: translate("genres"), options: GENRES.map((g) => option(g, translate(g))) },
+    selectFilter("audience", "audience", AUDIENCES),
+    selectFilter("region", "region", Object.values(REGIONS)),
+    selectFilter("status", "progress", ["连载中", "已完结"]),
+    { type: "range", id: "year", title: translate("time"), min: 1950, max: currentYear() + 1 },
+    { type: "range", id: "score", title: translate("score"), min: 0, max: 10, step: 0.5 },
+    { type: "select", id: "votes", title: translate("votes"), options: [option("", translate("any")), ...VOTE_COUNTS.map((n) => option(n, `≥ ${n}`))] },
+    { type: "text", id: "tag", title: translate("userTag") },
+    { type: "toggle", id: "volumes", title: translate("withVolumes") },
+    ...(allowsMature(ctx) ? [{
+      type: "select" as const, id: "content", title: translate("mature"),
+      options: [option("", translate("any")), option("true", translate("only")), option("false", translate("none"))],
+    }] : []),
   ];
 }
 
 export async function query(text: string, values: Record<string, V.FilterValue>, cursor: string | null, ctx: V.Context): Promise<V.SearchResults> {
-  const f = chosen(values);
+  const chosen = readFilters(values);
   const keyword = text.trim();
-  const meta = unique<string>([...(f.include("genres") ?? []), f.choice("audience"), f.choice("region"), f.choice("status"), f.choice("source"), f.choice("format")]);
-  const between = (low: string | undefined, high: string | undefined) => { const list = unique([low, high]); return list.length ? list : undefined; };
-  const [from, to] = [f.min("year"), f.max("year")];
-  const [least, most] = [f.min("score"), f.max("score")];
+  const metaTags = unique<string>([
+    ...(chosen.include("genres") ?? []), chosen.select("audience"), chosen.select("region"), chosen.select("status"), chosen.select("source"),
+    chosen.select("format"),
+  ]);
+  const bounds = (lower: string | undefined, upper: string | undefined) => { const list = unique([lower, upper]); return list.length ? list : undefined; };
+  const [fromYear, toYear] = [chosen.min("year"), chosen.max("year")];
+  const [minScore, maxScore] = [chosen.min("score"), chosen.max("score")];
   const filter = {
-    tag: f.text("tag")?.split(/[,，、]/).map((s) => s.trim()).filter(Boolean),
-    air_date: between(from === undefined ? undefined : `>=${from}-01-01`, to === undefined ? undefined : `<${to + 1}-01-01`),
-    rating: between(least ? `>=${least}` : undefined, most === undefined || most === 10 ? undefined : `<=${most}`),
-    rating_count: f.choice("votes") ? [`>=${f.choice("votes")}`] : undefined,
-    nsfw: mature(ctx) && f.choice("content") ? f.choice("content") === "true" : undefined,
+    tag: chosen.text("tag")?.split(/[,，、]/).map((s) => s.trim()).filter(Boolean),
+    air_date: bounds(fromYear === undefined ? undefined : `>=${fromYear}-01-01`, toYear === undefined ? undefined : `<${toYear + 1}-01-01`),
+    rating: bounds(minScore ? `>=${minScore}` : undefined, maxScore === undefined || maxScore === 10 ? undefined : `<=${maxScore}`),
+    rating_count: chosen.select("votes") ? [`>=${chosen.select("votes")}`] : undefined,
+    nsfw: allowsMature(ctx) && chosen.select("content") ? chosen.select("content") === "true" : undefined,
   };
-  const wanted: Wanted = { keyword, sort: f.choice("sort") ?? (keyword ? "match" : "heat"), meta: keyword || !meta.length ? meta : ["漫画", ...meta], filter };
-  const { found, cursor: next } = await gather((page) => find(wanted, page, 600, ctx), Number(cursor ?? 1), (m) => allowed(ctx)(m) && (f.on("volumes") || !isVolume(m)));
-  return { items: found.map((m) => detailedItem(m, ctx)), cursor: next };
+  const options: SearchOptions = {
+    keyword, sort: chosen.select("sort") ?? (keyword ? "match" : "heat"), metaTags: keyword || !metaTags.length ? metaTags : ["漫画", ...metaTags],
+    filter,
+  };
+  const { series: results, cursor: nextCursor } = await collectPages(
+    (page) => searchSeries(options, page, 600, ctx), Number(cursor ?? 1), (m) => isAllowed(ctx)(m) && (chosen.toggle("volumes") || !isVolume(m)),
+  );
+  return { items: results.map((m) => toDetailedItem(m, ctx)), cursor: nextCursor };
 }

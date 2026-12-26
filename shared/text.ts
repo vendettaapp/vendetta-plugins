@@ -1,41 +1,43 @@
-const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", ndash: "–", mdash: "—", hellip: "…", rsquo: "’", lsquo: "‘", ldquo: "“", rdquo: "”" };
-/** Letters that are written as their number, such as "&#39;" and "&#x27;". Numbers that no letter has stay as they are. */
-export const numeric = (text: string): string =>
-  text.replace(/&#(?:x([\da-f]{1,6})|(\d{1,7}));/gi, (all, hex, decimal) => {
+const ENTITIES: Record<string, string> = {
+  amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", ndash: "–", mdash: "—", hellip: "…", rsquo: "’", lsquo: "‘", ldquo: "“", rdquo: "”",
+};
+/** Decodes numeric entities such as "&#39;" and "&#x27;". Invalid code points are left unchanged. */
+export const decodeNumericEntities = (text: string): string =>
+  text.replace(/&#(?:x([\da-f]{1,6})|(\d{1,7}));/gi, (match, hex, decimal) => {
     const code = hex ? parseInt(hex, 16) : Number(decimal);
-    return code > 0 && code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff) ? String.fromCodePoint(code) : all;
+    return code > 0 && code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff) ? String.fromCodePoint(code) : match;
   });
-/** Turns the little HTML that sites use in descriptions into text with Markdown emphasis. */
-export const unhtml = (text: string): string =>
+/** Converts the simple HTML that sites use in descriptions to Markdown. */
+export const htmlToMarkdown = (text: string): string =>
   text
     .replace(/\r/g, "")
-    // Some write a tag and a line break after it.
+    // Some descriptions have a line break after the tag as well.
     .replace(/<br\s*\/?>\n?/gi, "\n")
     .replace(/<\/p>\s*/gi, "\n\n")
     .replace(/<(i|em)>([^<]*\S)(\s*)<\/\1>/gi, "*$2*$3")
     .replace(/<(b|strong)>([^<]*\S)(\s*)<\/\1>/gi, "**$2**$3")
     .replace(/<[^>]+>/g, "")
-    .replace(/&(#?\w+);/g, (all, name) => (Object.hasOwn(ENTITIES, name) ? ENTITIES[name]! : numeric(all)))
-    // Some write Markdown, with a backslash before what isn't meant as such.
-    .replace(/\\([!-\/:-@[-`{-~])/g, (all, mark) => ("*_`".includes(mark) ? all : mark))
+    .replace(/&(#?\w+);/g, (match, name) => (Object.hasOwn(ENTITIES, name) ? ENTITIES[name]! : decodeNumericEntities(match)))
+    // Some descriptions are written in Markdown and escape characters with a backslash.
+    .replace(/\\([!-\/:-@[-`{-~])/g, (match, character) => ("*_`".includes(character) ? match : character))
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 
-/** One paragraph without any formatting, for lists. */
-export const plain = (text: string): string =>
-  unhtml(text).replace(/\\(?=[*_`])/g, "").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[*_~]{1,3}(?=\S)|(?<=\S)[*_~]{1,3}/g, "").replace(/\s+/g, " ").trim();
+/** Removes all formatting and line breaks, for descriptions in lists. */
+export const toPlainText = (text: string): string =>
+  htmlToMarkdown(text).replace(/\\(?=[*_`])/g, "").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[*_~]{1,3}(?=\S)|(?<=\S)[*_~]{1,3}/g, "").replace(/\s+/g, " ").trim();
 
-/** Paragraphs that start with ">!" as the app hides them: between "||". */
-export const hideSpoilers = (text: string): string =>
-  text.replace(/^>! ?(.*(?:\n>.*)*)/gm, (_, inside: string) => `||${inside.replace(/^> ?/gm, "").trim()}||`);
-/** Hides what gives something away, until it is tapped. */
-export const hidden = (text: string): string => {
-  const inside = text.replace(/\|\|/g, "").trim();
-  return inside && `||${inside}||`;
+/** Converts paragraphs that start with ">!" to the app's spoiler syntax `||…||`. */
+export const convertSpoilerQuotes = (text: string): string =>
+  text.replace(/^>! ?(.*(?:\n>.*)*)/gm, (_, content: string) => `||${content.replace(/^> ?/gm, "").trim()}||`);
+/** Hides text until the user taps it. */
+export const markAsSpoiler = (text: string): string => {
+  const content = text.replace(/\|\|/g, "").trim();
+  return content && `||${content}||`;
 };
-/** What is hidden in a text. */
-export const HIDDEN = /\|\|(.*?)\|\|/gs;
-/** The start of a text, for lists. Cutting through something hidden would show it, so that is left out. */
-export const brief = (text: string, length = 240): string => plain(text.replace(HIDDEN, "…")).slice(0, length);
+/** Matches a spoiler and captures its content. */
+export const SPOILER = /\|\|(.*?)\|\|/gs;
+/** The first characters of a text, for lists. Spoilers are removed first, because a cut-off spoiler would be visible. */
+export const toExcerpt = (text: string, length = 240): string => toPlainText(text.replace(SPOILER, "…")).slice(0, length);
 
 export const unique = <T>(list: readonly (T | null | undefined | "" | false)[]): T[] => [...new Set(list.filter(Boolean) as T[])];

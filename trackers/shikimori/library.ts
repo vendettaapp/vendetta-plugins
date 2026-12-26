@@ -1,79 +1,82 @@
 import type * as V from "../../sdk/vendetta";
-import { changes, details, label, reversed, whole } from "../../shared/library";
-import { isoTime } from "../../shared/time";
-import { ITEM, SITE, askSigned, isComic } from "./api";
-import { item, kind, status } from "./mapping";
-import { say } from "./texts";
+import { diffProgress, diffDetails, formatNumber, invertStatuses, toWholeNumber } from "../../shared/library";
+import { toIsoTime } from "../../shared/time";
+import { ITEM_FIELDS, SITE, runQueryAsUser, isComic } from "./api";
+import { toSeriesItem, typeName, statusName } from "./mapping";
+import { translator } from "./texts";
 
-const TRACKING: Record<string, V.TrackingStatus> = {
+const TRACKING_STATUSES: Record<string, V.TrackingStatus> = {
   watching: "reading", rewatching: "rereading", completed: "completed", on_hold: "onHold", dropped: "dropped", planned: "planned",
 };
-const STATUS = reversed(TRACKING);
+const SITE_STATUSES = invertStatuses(TRACKING_STATUSES);
 
-const RATE = "id status score chapters volumes rewatches text";
-const tracking = (r: any): V.Tracking => ({
-  status: TRACKING[r.status] ?? "planned", chapter: label(r.chapters), volume: label(r.volumes), score: r.score || null, rereads: r.rewatches || null, note: r.text || null,
+const RATE_FIELDS = "id status score chapters volumes rewatches text";
+const toTracking = (rate: any): V.Tracking => ({
+  status: TRACKING_STATUSES[rate.status] ?? "planned", chapter: formatNumber(rate.chapters), volume: formatNumber(rate.volumes), score: rate.score || null, rereads: rate.rewatches || null, note: rate.text || null,
 });
 
-const viewer = (user: any): any => {
-  if (!user) throw new Error("Shikimori doesn't say who is signed in");
+const requireUser = (user: any): any => {
+  if (!user) throw new Error("Shikimori didn't return the signed-in user");
   return user;
 };
 export const account = async (ctx: V.Context): Promise<V.Account> => {
-  const user = viewer((await askSigned("{currentUser{id nickname avatarUrl}}", ctx)).currentUser);
+  const user = requireUser((await runQueryAsUser("{currentUser{id nickname avatarUrl}}", ctx)).currentUser);
   return { id: user.id, name: user.nickname, avatar: user.avatarUrl ?? undefined };
 };
-/** The reader and their entry for a series. */
-const own = async (id: string, ctx: V.Context) => {
-  const found = await askSigned(`{currentUser{id} mangas(ids:"${Number(id)}",censored:false){userRate{${RATE}}}}`, ctx);
-  return { user: viewer(found.currentUser).id, rate: found.mangas[0]?.userRate ?? null };
+/** Fetches the user's id and their entry for a series. */
+const fetchUserRate = async (id: string, ctx: V.Context) => {
+  const response = await runQueryAsUser(`{currentUser{id} mangas(ids:"${Number(id)}",censored:false){userRate{${RATE_FIELDS}}}}`, ctx);
+  return { user: requireUser(response.currentUser).id, rate: response.mangas[0]?.userRate ?? null };
 };
-const change = (method: string, path: string, rate: Record<string, unknown> | undefined, ctx: V.Context) =>
-  ctx.http.request(`${SITE}/api/v2/user_rates${path}`, { method, headers: { "content-type": "application/json" }, body: rate && JSON.stringify({ user_rate: rate }) });
+const sendRate = (method: string, path: string, rate: Record<string, unknown> | undefined, ctx: V.Context) =>
+  ctx.http.request(
+    `${SITE}/api/v2/user_rates${path}`,
+    { method, headers: { "content-type": "application/json" }, body: rate && JSON.stringify({ user_rate: rate }) },
+  );
 
 export const library = {
   async list(cursor, ctx) {
-    const t = say(ctx);
+    const translate = translator(ctx);
     const page = Number(cursor ?? 1);
-    const found = await askSigned(
-      `{currentUser{id} userRates(targetType:Manga,page:${page},limit:50,order:{field:id,order:asc}){${RATE} createdAt updatedAt manga{${ITEM}}}}`, ctx,
+    const response = await runQueryAsUser(
+      `{currentUser{id} userRates(targetType:Manga,page:${page},limit:50,order:{field:id,order:asc}){${RATE_FIELDS} createdAt updatedAt manga{${ITEM_FIELDS}}}}`, ctx,
     );
-    viewer(found.currentUser);
+    requireUser(response.currentUser);
     return {
-      entries: found.userRates.filter((r: any) => isComic(r.manga)).map((r: any): V.LibraryEntry => ({
-        item: item(r.manga, ctx, {
-          chapter: label(r.manga.chapters) ?? undefined,
-          // The app itself looks for one called "Type".
-          facets: { Type: kind(r.manga, ctx)!, [t("status")]: status(r.manga, ctx) ?? t("unknown") },
+      entries: response.userRates.filter((r: any) => isComic(r.manga)).map((r: any): V.LibraryEntry => ({
+        item: toSeriesItem(r.manga, ctx, {
+          chapter: formatNumber(r.manga.chapters) ?? undefined,
+          // The app looks for a facet called "Type", so this name isn't translated.
+          facets: { Type: typeName(r.manga, ctx)!, [translate("status")]: statusName(r.manga, ctx) ?? translate("unknown") },
         }),
-        tracking: tracking(r),
-        updatedAt: isoTime(r.updatedAt),
-        addedAt: isoTime(r.createdAt),
+        tracking: toTracking(r),
+        updatedAt: toIsoTime(r.updatedAt),
+        addedAt: toIsoTime(r.createdAt),
       })),
-      cursor: found.userRates.length === 50 ? String(page + 1) : null,
+      cursor: response.userRates.length === 50 ? String(page + 1) : null,
     };
   },
   async get(id, ctx) {
-    const { rate } = await own(id, ctx);
-    return rate && tracking(rate);
+    const { rate } = await fetchUserRate(id, ctx);
+    return rate && toTracking(rate);
   },
   async save(id, wanted, current, ctx) {
-    // Left out ones keep their value. The site counts in whole chapters.
-    const { status, chapter, volume, score } = changes(wanted, current);
-    const { rereads, note } = details(wanted, current);
+    // Omitted fields keep their value. Shikimori only counts whole chapters.
+    const { status, chapter, volume, score } = diffProgress(wanted, current);
+    const { rereads, note } = diffDetails(wanted, current);
     const rate = {
-      status: status && STATUS[status], chapters: whole(chapter), volumes: whole(volume), score: score === undefined ? undefined : Math.round(score ?? 0),
-      rewatches: whole(rereads), text: note === null ? "" : note,
+      status: status && SITE_STATUSES[status], chapters: toWholeNumber(chapter), volumes: toWholeNumber(volume), score: score === undefined ? undefined : Math.round(score ?? 0),
+      rewatches: toWholeNumber(rereads), text: note === null ? "" : note,
     };
-    const before = await own(id, ctx);
-    if (!before.rate) return change("POST", "", { user_id: before.user, target_id: Number(id), target_type: "Manga", ...rate }, ctx);
-    const { body } = await change("PATCH", `/${before.rate.id}`, rate, ctx);
-    // The site may count on its own too when something was read again.
-    const counted = rate.rewatches === undefined || !body ? undefined : JSON.parse(body).rewatches;
-    if (counted !== undefined && counted !== rate.rewatches) await change("PATCH", `/${before.rate.id}`, { rewatches: rate.rewatches }, ctx);
+    const existing = await fetchUserRate(id, ctx);
+    if (!existing.rate) return sendRate("POST", "", { user_id: existing.user, target_id: Number(id), target_type: "Manga", ...rate }, ctx);
+    const { body } = await sendRate("PATCH", `/${existing.rate.id}`, rate, ctx);
+    // The site may raise the reread count itself.
+    const savedRereads = rate.rewatches === undefined || !body ? undefined : JSON.parse(body).rewatches;
+    if (savedRereads !== undefined && savedRereads !== rate.rewatches) await sendRate("PATCH", `/${existing.rate.id}`, { rewatches: rate.rewatches }, ctx);
   },
   async remove(id, ctx) {
-    const { rate } = await own(id, ctx);
-    if (rate) await change("DELETE", `/${rate.id}`, undefined, ctx);
+    const { rate } = await fetchUserRate(id, ctx);
+    if (rate) await sendRate("DELETE", `/${rate.id}`, undefined, ctx);
   },
 } satisfies V.Plugin["library"];

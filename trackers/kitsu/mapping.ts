@@ -1,76 +1,91 @@
 import type * as V from "../../sdk/vendetta";
-import { language } from "../../shared/links";
-import { compact } from "../../shared/numbers";
-import { plain, unique } from "../../shared/text";
+import { languageName } from "../../shared/links";
+import { formatCompact } from "../../shared/numbers";
+import { toPlainText, unique } from "../../shared/text";
 import { DAY, HOUR } from "../../shared/time";
-import { DEMOGRAPHICS, GENRES, type Item, PAGE, PUBLICATION, type Query, STATUSES, TYPES, get } from "./api";
+import { DEMOGRAPHICS, GENRES, type Resource, PAGE_SIZE, PUBLICATION, type Query, STATUSES, TYPES, fetchResources } from "./api";
 
-export const image = (picture: any, size = "medium"): string | undefined => picture?.[size] ?? picture?.original ?? undefined;
-export const title = (m: Item): string => m.titles?.en || m.titles?.en_us || m.canonicalTitle || Object.values<string>(m.titles ?? {}).find(Boolean) || "Untitled";
+export const imageUrl = (picture: any, size = "medium"): string | undefined => picture?.[size] ?? picture?.original ?? undefined;
+export const displayTitle = (m: Resource): string =>
+  m.titles?.en || m.titles?.en_us || m.canonicalTitle || Object.values<string>(m.titles ?? {}).find(Boolean) || "Untitled";
 export const LANGUAGES: Record<string, string> = { manga: "ja", oneshot: "ja", doujin: "ja", manhwa: "ko", manhua: "zh", oel: "en" };
 const ROMANIZED: Record<string, string> = { jp: "ja-Latn", kr: "ko-Latn", cn: "zh-Latn", tw: "zh-Latn", th: "th-Latn" };
-/** "en_jp" is Japanese in Latin letters, "ja_jp" is Japanese as spoken in Japan. */
-export function languageOf(code: string): string {
-  const [spoken = "", country = ""] = code.toLowerCase().split("_");
-  if (spoken === "en") return ROMANIZED[country] ?? "en";
-  return language(`${spoken}-${country}`) ? `${spoken}-${country}` : spoken;
+/** Converts Kitsu's language codes: "en_jp" is romanized Japanese, "ja_jp" is Japanese. */
+export function parseTitleLanguage(code: string): string {
+  const [language = "", country = ""] = code.toLowerCase().split("_");
+  if (language === "en") return ROMANIZED[country] ?? "en";
+  return languageName(`${language}-${country}`) ? `${language}-${country}` : language;
 }
-const categories = (m: Item): string[] => (m.categories ?? []).map((c: Item) => c.title);
-const demographics = (m: Item) => categories(m).filter((c) => DEMOGRAPHICS.includes(c));
-// Some have a category twice.
-export const genres = (m: Item) => unique([...demographics(m), ...categories(m).filter((c) => GENRES.includes(c)).sort()]);
-const kind = (m: Item) => [TYPES[m.subtype], demographics(m)[0]].filter(Boolean).join(" · ") || undefined;
-export const year = (day?: string | null) => day?.slice(0, 4);
-export const score = (m: Item) => (m.averageRating ? `${Math.round(Number(m.averageRating))}%` : undefined);
+const categoryNames = (m: Resource): string[] => (m.categories ?? []).map((c: Resource) => c.title);
+const demographicNames = (m: Resource) => categoryNames(m).filter((c) => DEMOGRAPHICS.includes(c));
+// Some series have the same category twice.
+export const genreNames = (m: Resource) => unique([...demographicNames(m), ...categoryNames(m).filter((c) => GENRES.includes(c)).sort()]);
+const typeLabel = (m: Resource) => [TYPES[m.subtype], demographicNames(m)[0]].filter(Boolean).join(" · ") || undefined;
+export const yearOf = (day?: string | null) => day?.slice(0, 4);
+export const formatScore = (m: Resource) => (m.averageRating ? `${Math.round(Number(m.averageRating))}%` : undefined);
 
 const COUNTRIES: Record<string, string> = { ja: "JP", ko: "KR", zh: "CN" };
-/** What the app chooses the language of titles by. */
-export function named(m: Item): Required<Pick<V.SeriesItem, "titles">> & Pick<V.SeriesItem, "country"> {
-  const own = LANGUAGES[m.subtype];
-  const find = (fits: (language: string) => boolean) => Object.entries<string>(m.titles ?? {}).find(([code, t]) => t && own !== "en" && fits(languageOf(code)))?.[1];
+/** The titles by language and the country, from which the app picks the title to show. */
+export function titleFields(m: Resource): Required<Pick<V.SeriesItem, "titles">> & Pick<V.SeriesItem, "country"> {
+  const originalLanguage = LANGUAGES[m.subtype];
+  const findTitle = (matches: (language: string) => boolean) =>
+    Object.entries<string>(m.titles ?? {}).find(([code, t]) => t && originalLanguage !== "en" && matches(parseTitleLanguage(code)))?.[1];
   return {
-    country: COUNTRIES[own ?? ""],
+    country: COUNTRIES[originalLanguage ?? ""],
     titles: {
-      english: m.titles?.en || m.titles?.en_us || undefined, romanized: find((l) => l === `${own}-Latn`),
-      original: find((l) => l.split("-")[0] === own && !l.endsWith("Latn")),
+      english: m.titles?.en || m.titles?.en_us || undefined, romanized: findTitle((l) => l === `${originalLanguage}-Latn`),
+      original: findTitle((l) => l.split("-")[0] === originalLanguage && !l.endsWith("Latn")),
     },
   };
 }
-/** The name in the language it was made in, when that isn't already the title. */
-export function originalTitle(m: Item): string | undefined {
-  const { original } = named(m).titles;
-  return original?.toLowerCase() !== title(m).toLowerCase() ? original : undefined;
+/** The title in the original language, unless it is the shown title. */
+export function originalTitle(m: Resource): string | undefined {
+  const { original } = titleFields(m).titles;
+  return original?.toLowerCase() !== displayTitle(m).toLowerCase() ? original : undefined;
 }
 
-export const item = (m: Item, extra: Partial<V.SeriesItem> = {}): V.SeriesItem => ({
-  id: m.id, title: title(m), originalTitle: originalTitle(m), cover: image(m.posterImage), subtitle: kind(m), genres: genres(m), kind: TYPES[m.subtype], status: PUBLICATION[m.status], score: score(m), mature: m.ageRating === "R18", ...named(m), ...extra,
+export const toSeriesItem = (m: Resource, extra: Partial<V.SeriesItem> = {}): V.SeriesItem => ({
+  id: m.id, title: displayTitle(m), originalTitle: originalTitle(m), cover: imageUrl(m.posterImage), subtitle: typeLabel(m), genres: genreNames(m), kind: TYPES[m.subtype], status: PUBLICATION[m.status], score: formatScore(m), mature: m.ageRating === "R18", ...titleFields(m), ...extra,
 });
-export function detailedItem(m: Item): V.SeriesItem {
+export function toDetailedItem(m: Resource): V.SeriesItem {
   const stats: V.Stat[] = [];
-  if (score(m)) stats.push({ icon: "star", value: score(m)! });
-  if (m.userCount) stats.push({ icon: "person", value: compact(m.userCount) });
+  if (formatScore(m)) stats.push({ icon: "star", value: formatScore(m)! });
+  if (m.userCount) stats.push({ icon: "person", value: formatCompact(m.userCount) });
   if (m.chapterCount) stats.push({ icon: "book", value: String(m.chapterCount) });
-  return item(m, {
-    subtitle: [kind(m), year(m.startDate), STATUSES[m.status]].filter(Boolean).join(" · "),
-    description: m.description ? plain(m.description).slice(0, 240) : undefined,
+  return toSeriesItem(m, {
+    subtitle: [typeLabel(m), yearOf(m.startDate), STATUSES[m.status]].filter(Boolean).join(" · "),
+    description: m.description ? toPlainText(m.description).slice(0, 240) : undefined,
     stats,
-    tags: genres(m).slice(0, 4),
+    tags: genreNames(m).slice(0, 4),
   });
 }
 
-/** Two or three sentences by a reader. Kitsu has them instead of long reviews. */
-export const REACTION: Query = { "fields[mediaReactions]": "reaction,upVotesCount,createdAt,user,manga", "fields[users]": "name,avatar" };
-export const reaction = (r: Item, series?: V.SeriesItem): V.Comment => ({
-  author: r.user?.name ?? "Someone", avatar: image(r.user?.avatar), text: r.reaction.trim(), createdAt: r.createdAt,
-  score: r.upVotesCount ? `${compact(r.upVotesCount)} likes` : undefined, series,
+/** Kitsu's reactions are short reviews of two or three sentences. */
+export const REACTION_QUERY: Query = { "fields[mediaReactions]": "reaction,upVotesCount,createdAt,user,manga", "fields[users]": "name,avatar" };
+export const toReview = (reaction: Resource, series?: V.SeriesItem): V.Comment => ({
+  author: reaction.user?.name ?? "Someone", avatar: imageUrl(reaction.user?.avatar), text: reaction.reaction.trim(), createdAt: reaction.createdAt,
+  score: reaction.upVotesCount ? `${formatCompact(reaction.upVotesCount)} likes` : undefined, series,
 });
-export const voted = (r: Item): V.Comment => ({ author: r.user?.name ?? "Someone", avatar: image(r.user?.avatar), text: r.reaction.trim(), createdAt: r.createdAt, likes: r.upVotesCount });
+export const toComment = (reaction: Resource): V.Comment => ({
+  author: reaction.user?.name ?? "Someone", avatar: imageUrl(reaction.user?.avatar), text: reaction.reaction.trim(), createdAt: reaction.createdAt,
+  likes: reaction.upVotesCount,
+});
 
 const ROLES: Record<string, string> = { main: "Main", supporting: "Supporting", recurring: "Recurring", cameo: "Cameo" };
-export const cast = (list: Item[]): V.Person[] =>
-  // The smaller pictures of characters are broken on Kitsu: washed out, almost white.
-  list.filter((c) => c.character).map((c) => ({ name: c.character.canonicalName, image: image(c.character.image, "original"), detail: ROLES[c.role] }));
-export const castOf = (id: string, offset: number, ctx: V.Context) =>
-  get(`/manga/${encodeURIComponent(id)}/characters`, { include: "character", sort: "role", "page[limit]": PAGE, "page[offset]": offset, "fields[mediaCharacters]": "role,character", "fields[characters]": "canonicalName,image" }, DAY, ctx);
-export const reactionsTo = (id: string, sort: string, offset: number, ctx: V.Context) =>
-  get("/media-reactions", { ...REACTION, "filter[mangaId]": id, sort, include: "user", "page[limit]": PAGE, "page[offset]": offset }, HOUR, ctx);
+export const toPeople = (list: Resource[]): V.Person[] =>
+  // The smaller sizes of character images are broken on Kitsu (almost white).
+  list.filter((c) => c.character).map((c) => ({ name: c.character.canonicalName, image: imageUrl(c.character.image, "original"), detail: ROLES[c.role] }));
+export const fetchCharacters = (id: string, offset: number, ctx: V.Context) =>
+  fetchResources(
+    `/manga/${encodeURIComponent(id)}/characters`,
+    {
+      include: "character", sort: "role", "page[limit]": PAGE_SIZE, "page[offset]": offset, "fields[mediaCharacters]": "role,character",
+      "fields[characters]": "canonicalName,image",
+    },
+    DAY, ctx,
+  );
+export const fetchReactions = (id: string, sort: string, offset: number, ctx: V.Context) =>
+  fetchResources(
+    "/media-reactions", { ...REACTION_QUERY, "filter[mangaId]": id, sort, include: "user", "page[limit]": PAGE_SIZE, "page[offset]": offset }, HOUR,
+    ctx,
+  );

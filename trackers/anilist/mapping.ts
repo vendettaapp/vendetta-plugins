@@ -1,64 +1,67 @@
 import type * as V from "../../sdk/vendetta";
-import { compact } from "../../shared/numbers";
-import { HIDDEN, brief, hidden, plain, unhtml } from "../../shared/text";
-import { isoTime } from "../../shared/time";
-import { COUNTRIES, STATUSES } from "./api";
+import { formatCompact } from "../../shared/numbers";
+import { SPOILER, toExcerpt, markAsSpoiler, toPlainText, htmlToMarkdown } from "../../shared/text";
+import { toIsoTime } from "../../shared/time";
+import { TYPE_NAMES, STATUSES } from "./api";
 
-export const cover = (m: any): string | undefined => (/\/default\.\w+$/.test(m.coverImage?.extraLarge ?? "") ? undefined : m.coverImage?.extraLarge ?? undefined);
-export const nameOf = (person: any): string => person.name.full.replace(/\s+/g, " ").trim();
-/** What a character is in a series. */
+export const coverUrl = (m: any): string | undefined =>
+  (/\/default\.\w+$/.test(m.coverImage?.extraLarge ?? "") ? undefined : m.coverImage?.extraLarge ?? undefined);
+export const personName = (person: any): string => person.name.full.replace(/\s+/g, " ").trim();
 export const ROLES: Record<string, string> = { MAIN: "Main", SUPPORTING: "Supporting", BACKGROUND: "Background" };
-export const title = (m: any): string => m.title.english ?? m.title.romaji ?? m.title.native ?? "Untitled";
-export const demographics = (m: any): string[] => (m.tags ?? []).filter((t: any) => t.category === "Demographic").map((t: any) => t.name);
-export const type = (m: any): string | undefined => (m.format === "ONE_SHOT" ? "One-shot" : COUNTRIES[m.countryOfOrigin]);
-const kind = (m: any): string => [type(m), demographics(m)[0]].filter(Boolean).join(" · ");
-export const genres = (m: any): string[] => [...demographics(m), ...(m.genres ?? [])];
+export const displayTitle = (m: any): string => m.title.english ?? m.title.romaji ?? m.title.native ?? "Untitled";
+export const demographicNames = (m: any): string[] => (m.tags ?? []).filter((t: any) => t.category === "Demographic").map((t: any) => t.name);
+export const typeName = (m: any): string | undefined => (m.format === "ONE_SHOT" ? "One-shot" : TYPE_NAMES[m.countryOfOrigin]);
+const typeLabel = (m: any): string => [typeName(m), demographicNames(m)[0]].filter(Boolean).join(" · ");
+export const genreNames = (m: any): string[] => [...demographicNames(m), ...(m.genres ?? [])];
 
-/** What the app chooses the language of titles by. */
-export const named = (m: any) => ({
+/** The titles by language and the country, from which the app picks the title to show. */
+export const titleFields = (m: any) => ({
   country: m.countryOfOrigin ?? undefined,
   titles: { english: m.title.english ?? undefined, romanized: m.title.romaji ?? undefined, original: m.title.native ?? undefined },
 });
-export const item = (m: any, extra: Partial<V.SeriesItem> = {}): V.SeriesItem =>
-  ({ id: String(m.id), title: title(m), cover: cover(m), subtitle: kind(m) || undefined, genres: genres(m), mature: !!m.isAdult, ...named(m), ...extra });
+export const toSeriesItem = (m: any, extra: Partial<V.SeriesItem> = {}): V.SeriesItem =>
+  ({
+    id: String(m.id), title: displayTitle(m), cover: coverUrl(m), subtitle: typeLabel(m) || undefined, genres: genreNames(m), mature: !!m.isAdult,
+    ...titleFields(m), ...extra,
+  });
 
-export function detailedItem(m: any): V.SeriesItem {
+export function toDetailedItem(m: any): V.SeriesItem {
   const stats: V.Stat[] = [];
   if (m.averageScore) stats.push({ icon: "star", value: `${m.averageScore}%` });
-  if (m.popularity) stats.push({ icon: "person", value: compact(m.popularity) });
+  if (m.popularity) stats.push({ icon: "person", value: formatCompact(m.popularity) });
   if (m.chapters) stats.push({ icon: "book", value: String(m.chapters) });
-  return item(m, {
-    subtitle: [kind(m), m.startDate?.year, STATUSES[m.status]].filter(Boolean).join(" · "),
-    description: m.description ? brief(spoilers(m.description)) : undefined,
+  return toSeriesItem(m, {
+    subtitle: [typeLabel(m), m.startDate?.year, STATUSES[m.status]].filter(Boolean).join(" · "),
+    description: m.description ? toExcerpt(convertSpoilers(m.description)) : undefined,
     stats,
-    tags: genres(m).slice(0, 4),
+    tags: genreNames(m).slice(0, 4),
   });
 }
 
-export const spoilers = (text: string): string => text.replace(/~!(.*?)!~/gs, (_, inside) => hidden(inside));
-/** AniList has its own Markdown, with pictures, centring and spoilers. */
-export const reviewText = (body: string): string =>
-  unhtml(
-    spoilers(body)
+export const convertSpoilers = (text: string): string => text.replace(/~!(.*?)!~/gs, (_, content) => markAsSpoiler(content));
+/** Converts AniList's own Markdown dialect, which has images, centered text and spoilers. */
+export const reviewToMarkdown = (body: string): string =>
+  htmlToMarkdown(
+    convertSpoilers(body)
       .replace(/\b(img\d*%?|webm|youtube)\([^)]*\)/gi, "")
       .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
       .replace(/~~~/g, "")
       .replace(/<\/?a>/g, ""),
   )
     .replace(/^[ \t]*([-_*=])\1+[ \t]*$/gm, "")
-    .replace(/^[ \t]*(\|\|)?[ \t]*#+[ \t]*/gm, (_, mark) => mark ?? "")
+    .replace(/^[ \t]*(\|\|)?[ \t]*#+[ \t]*/gm, (_, spoilerStart) => spoilerStart ?? "")
     .replace(/\n\s*\n\s*/g, "\n\n")
-    // Pictures may have been all there was in one.
-    .replace(HIDDEN, (_, inside) => hidden(inside))
+    // A spoiler may have contained only images, which are removed above.
+    .replace(SPOILER, (_, content) => markAsSpoiler(content))
     .trim();
 
-export const REVIEW = `summary body score createdAt user{name avatar{medium}}`;
-export const review = (r: any, series?: V.SeriesItem): V.Comment => ({
+export const REVIEW_FIELDS = `summary body score createdAt user{name avatar{medium}}`;
+export const toReview = (r: any, series?: V.SeriesItem): V.Comment => ({
   author: r.user?.name ?? "Someone",
   avatar: r.user?.avatar?.medium ?? undefined,
-  title: plain(r.summary ?? "") || undefined,
-  text: reviewText(r.body ?? ""),
+  title: toPlainText(r.summary ?? "") || undefined,
+  text: reviewToMarkdown(r.body ?? ""),
   score: r.score ? `${r.score}/100` : undefined,
-  createdAt: isoTime(r.createdAt),
+  createdAt: toIsoTime(r.createdAt),
   series,
 });

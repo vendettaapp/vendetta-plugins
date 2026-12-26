@@ -1,25 +1,28 @@
 import type * as V from "../../sdk/vendetta";
-import { PAGE } from "../../trackers/kitsu/api";
-import { reactionsTo, voted } from "../../trackers/kitsu/mapping";
+import { PAGE_SIZE } from "../../trackers/kitsu/api";
+import { fetchReactions, toComment } from "../../trackers/kitsu/mapping";
 import { query } from "../../trackers/kitsu/search";
-import { record, trackers } from "../../trackers/kitsu/series";
+import { fetchSeries, trackerLinks } from "../../trackers/kitsu/series";
 
-const BEST = "-upVotesCount";
+const BEST_FIRST = "-upVotesCount";
 
 const plugin: V.CommentsPlugin = {
-  search: async (words, ctx) => (await query(words, {}, null, ctx)).items,
-  links: async (series, ctx) => trackers(await record(series, ctx)).map((l) => l.url),
+  search: async (searchText, ctx) => (await query(searchText, {}, null, ctx)).items,
+  links: async (series, ctx) => trackerLinks(await fetchSeries(series, ctx)).map((l) => l.url),
 
   async thread(series, _, ctx) {
-    const m = await record(series, ctx);
-    return { id: `${BEST}/${m.id}`, newest: `-createdAt/${m.id}`, url: `https://kitsu.app/manga/${m.slug}`, count: (await reactionsTo(m.id, BEST, 0, ctx)).count };
+    const m = await fetchSeries(series, ctx);
+    return {
+      id: `${BEST_FIRST}/${m.id}`, newest: `-createdAt/${m.id}`, url: `https://kitsu.app/manga/${m.slug}`,
+      count: (await fetchReactions(m.id, BEST_FIRST, 0, ctx)).count,
+    };
   },
 
   async comments(thread, cursor, ctx) {
     const [sort, series] = thread.split("/") as [string, string];
     const offset = Number(cursor ?? 0);
-    const found = await reactionsTo(series, sort, offset, ctx);
-    return { comments: found.data.filter((r) => r.reaction?.trim()).map(voted), cursor: found.more ? String(offset + PAGE) : null };
+    const found = await fetchReactions(series, sort, offset, ctx);
+    return { comments: found.data.filter((r) => r.reaction?.trim()).map(toComment), cursor: found.hasMore ? String(offset + PAGE_SIZE) : null };
   },
 };
 export default plugin;

@@ -1,18 +1,18 @@
 import type * as V from "../../sdk/vendetta";
 import { API } from "../../shared/comick";
-import { chosen, option } from "../../shared/filters";
-import { DAY, thisYear } from "../../shared/time";
-import { MATURE_GENRES, STATUSES, mature, ratings } from "./api";
-import { detailedItem, genreList, learnGenres } from "./mapping";
+import { readFilters, option } from "../../shared/filters";
+import { DAY, currentYear } from "../../shared/time";
+import { MATURE_GENRES, STATUSES, allowsMature, contentRatings } from "./api";
+import { toDetailedItem, fetchGenres, loadGenreNames } from "./mapping";
 
 export async function filters(ctx: V.Context): Promise<V.Filter[]> {
   const [genres, tags] = await Promise.all([
-    genreList(ctx),
+    fetchGenres(ctx),
     ctx.http.json<any[]>(`${API}/category/popular`, { cacheSeconds: 7 * DAY }),
   ]);
-  const hidden = mature(ctx) ? [] : MATURE_GENRES;
-  const groups = ["Genre", "Theme", "Format", "Content"];
-  const group = (g: any) => groups.find((name) => name.toLowerCase() === g.group?.toLowerCase());
+  const hiddenGenres = allowsMature(ctx) ? [] : MATURE_GENRES;
+  const GROUPS = ["Genre", "Theme", "Format", "Content"];
+  const groupOf = (g: any) => GROUPS.find((name) => name.toLowerCase() === g.group?.toLowerCase());
   const list: V.Filter[] = [
     {
       type: "select",
@@ -32,7 +32,7 @@ export async function filters(ctx: V.Context): Promise<V.Filter[]> {
       id: "genres",
       title: "Genres",
       canExclude: true,
-      options: groups.flatMap((name) => genres.filter((g) => group(g) === name && !hidden.includes(g.slug)).map((g) => option(g.slug, g.name, name))),
+      options: GROUPS.flatMap((name) => genres.filter((g) => groupOf(g) === name && !hiddenGenres.includes(g.slug)).map((g) => option(g.slug, g.name, name))),
     },
     { type: "multiSelect", id: "tags", title: "Tags", canExclude: true, options: tags.map((t) => option(t.slug, t.title)) },
     {
@@ -56,7 +56,7 @@ export async function filters(ctx: V.Context): Promise<V.Filter[]> {
     { type: "toggle", id: "completed", title: "Fully translated" },
     { type: "range", id: "chapters", title: "Chapters", min: 0, max: 1000 },
     { type: "range", id: "score", title: "Score", min: 0, max: 10, step: 0.5 },
-    { type: "range", id: "year", title: "Year", min: 1950, max: thisYear() + 1 },
+    { type: "range", id: "year", title: "Year", min: 1950, max: currentYear() + 1 },
     {
       type: "select",
       id: "time",
@@ -67,7 +67,7 @@ export async function filters(ctx: V.Context): Promise<V.Filter[]> {
       ],
     },
   ];
-  if (mature(ctx))
+  if (allowsMature(ctx))
     list.push({
       type: "multiSelect",
       id: "content",
@@ -78,42 +78,42 @@ export async function filters(ctx: V.Context): Promise<V.Filter[]> {
 }
 
 export async function query(text: string, values: Record<string, V.FilterValue>, cursor: string | null, ctx: V.Context): Promise<V.SearchResults> {
-  const number = Number(cursor ?? 1);
+  const page = Number(cursor ?? 1);
   const limit = 30;
-  const f = chosen(values);
-  const sort = f.choice("sort") ?? "user_follow_count";
-  const [found] = await Promise.all([
+  const chosen = readFilters(values);
+  const sort = chosen.select("sort") ?? "user_follow_count";
+  const [comics] = await Promise.all([
     ctx.http.json<any[]>(`${API}/v1.0/search/`, {
       query: {
         q: text.trim() || undefined,
-        page: number,
+        page,
         limit,
         sort,
-        genres: f.include("genres"),
-        excludes: mature(ctx) ? f.exclude("genres") : [...(f.exclude("genres") ?? []), ...MATURE_GENRES],
-        tags: f.include("tags"),
-        "excluded-tags": f.exclude("tags"),
-        country: f.include("country"),
-        demographic: f.include("demographic"),
-        status: f.choice("status"),
-        completed: f.on("completed"),
-        minimum: f.min("chapters"),
-        maximum: f.max("chapters"),
-        minimum_rating: f.min("score"),
-        from: f.min("year"),
-        to: f.max("year"),
+        genres: chosen.include("genres"),
+        excludes: allowsMature(ctx) ? chosen.exclude("genres") : [...(chosen.exclude("genres") ?? []), ...MATURE_GENRES],
+        tags: chosen.include("tags"),
+        "excluded-tags": chosen.exclude("tags"),
+        country: chosen.include("country"),
+        demographic: chosen.include("demographic"),
+        status: chosen.select("status"),
+        completed: chosen.toggle("completed"),
+        minimum: chosen.min("chapters"),
+        maximum: chosen.max("chapters"),
+        minimum_rating: chosen.min("score"),
+        from: chosen.min("year"),
+        to: chosen.max("year"),
         // The site limits "popular" to series added in the last year.
-        time: f.choice("time") ?? (sort === "view" ? 365 : undefined),
-        content_rating: (mature(ctx) && f.include("content")) || ratings(ctx),
+        time: chosen.select("time") ?? (sort === "view" ? 365 : undefined),
+        content_rating: (allowsMature(ctx) && chosen.include("content")) || contentRatings(ctx),
         showall: text.trim() ? true : undefined,
       },
       cacheSeconds: 300,
     }),
-    learnGenres(ctx),
+    loadGenreNames(ctx),
   ]);
-  const max = f.max("score") ?? 10;
+  const maxScore = chosen.max("score") ?? 10;
   return {
-    items: found.filter((c) => Number(c.bayesian_rating ?? 0) <= max).map((c) => detailedItem(c)),
-    cursor: found.length === limit && number < 50 ? String(number + 1) : null,
+    items: comics.filter((c) => Number(c.bayesian_rating ?? 0) <= maxScore).map((c) => toDetailedItem(c)),
+    cursor: comics.length === limit && page < 50 ? String(page + 1) : null,
   };
 }

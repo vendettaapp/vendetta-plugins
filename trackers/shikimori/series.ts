@@ -1,138 +1,169 @@
 import type * as V from "../../sdk/vendetta";
-import { search } from "../../shared/filters";
-import { label } from "../../shared/library";
+import { openSearch } from "../../shared/filters";
+import { formatNumber } from "../../shared/library";
 import { type Link, linkRows } from "../../shared/links";
-import { optional } from "../../shared/missing";
+import { withFallback } from "../../shared/errors";
 import { scoreCounts, sum } from "../../shared/numbers";
-import { relationKind } from "../../shared/relations";
+import { toRelationKind } from "../../shared/relations";
 import { unique } from "../../shared/text";
 import { DAY, HOUR } from "../../shared/time";
-import { isEnglish } from "../../shared/words";
-import { ITEM, PUBLICATION, allowed, ask, isComic, rest } from "./api";
-import { bbcode, cover, item, kind, named, names, original, spelled, title } from "./mapping";
-import { type Word, say } from "./texts";
+import { isEnglish } from "../../shared/translations";
+import { ITEM_FIELDS, PUBLICATION, isAllowed, runCachedQuery, isComic, fetchRest } from "./api";
+import { bbcodeToMarkdown, coverUrl, toSeriesItem, typeName, localName, allTitles, originalTitle, titleFields, displayTitle } from "./mapping";
+import { type TextKey, translator } from "./texts";
 
-const SERIES = `${ITEM} malId url description licenseNameRu franchise volumes licensors releasedOn{year}
+const SERIES_FIELDS = `${ITEM_FIELDS} malId url description licenseNameRu franchise volumes licensors releasedOn{year}
   scoresStats{score count} statusesStats{status count} publishers{id name} genres{id}
   externalLinks{kind url} personRoles{rolesEn person{id name russian poster{mainUrl}}} characterRoles{rolesEn character{id name russian poster{mainUrl}}}
-  related{relationKind manga{${ITEM}}}`;
+  related{relationKind manga{${ITEM_FIELDS}}}`;
 
-export const genreSearch = (g: any): V.Action =>
-  search(g.kind === "demographic" ? { demographic: { type: "select", value: g.id } } : { genres: { type: "multiSelect", include: [g.id] } });
+export const openGenreSearch = (g: any): V.Action =>
+  openSearch(g.kind === "demographic" ? { demographic: { type: "select", value: g.id } } : { genres: { type: "multiSelect", include: [g.id] } });
 
-/** What the site's kinds of links are. The rest is about anime or novels, or sites to read on that aren't official. */
-const SITES: Record<string, [Link["group"], name: string, language?: string]> = {
+/** Groups for the site's kinds of links. Other kinds are about anime or novels, or lead to unofficial reading sites. */
+const LINK_SITES: Record<string, [Link["group"], name: string, language?: string]> = {
   wikipedia: ["Resources", "Wikipedia"], twitter: ["Resources", "X"], youtube: ["Resources", "YouTube"], world_art: ["Resources", "World Art"],
   anime_news_network: ["Trackers", "Anime News Network"], myanimelist: ["Trackers", "MyAnimeList"], mangaupdates: ["Trackers", "MangaUpdates"],
   amazon: ["Shops", "Amazon"],
 };
-function links(m: any, ctx: V.Context): V.MetadataRow[] {
-  const all: Link[] = [];
+function toLinkRows(m: any, ctx: V.Context): V.MetadataRow[] {
+  const links: Link[] = [];
   for (const { kind, url } of m.externalLinks ?? []) {
-    const secure = url.replace(/^http:/, "https:");
-    if (kind === "official_site") all.push({ group: "Raws", name: /^https?:\/\/(?:www\.)?([^/?#]+)/.exec(url)?.[1] ?? say(ctx)("officialSite"), url: secure });
-    const known = SITES[kind];
-    if (known) all.push({ group: known[0], name: known[1], url: secure, language: known[2] ?? /^https?:\/\/(\w+)\.wikipedia/.exec(url)?.[1] });
+    const secureUrl = url.replace(/^http:/, "https:");
+    if (kind === "official_site") links.push({
+      group: "Raws", name: /^https?:\/\/(?:www\.)?([^/?#]+)/.exec(url)?.[1] ?? translator(ctx)("officialSite"), url: secureUrl,
+    });
+    const site = LINK_SITES[kind];
+    if (site) links.push({ group: site[0], name: site[1], url: secureUrl, language: site[2] ?? /^https?:\/\/(\w+)\.wikipedia/.exec(url)?.[1] });
   }
-  return linkRows(all).map((r) => ({ ...r, label: say(ctx)(`link_${r.label}` as Word) }));
+  return linkRows(links).map((r) => ({ ...r, label: translator(ctx)(`link_${r.label}` as TextKey) }));
 }
 
-export const record = async (id: number, ctx: V.Context): Promise<any> => {
-  const m = (await ask(`{mangas(ids:"${id}",censored:false){${SERIES}}}`, HOUR, ctx)).mangas[0];
-  if (!isComic(m)) throw new Error(`Shikimori has no manga ${id}`);
-  return m;
+export const fetchSeries = async (id: number, ctx: V.Context): Promise<any> => {
+  const manga = (await runCachedQuery(`{mangas(ids:"${id}",censored:false){${SERIES_FIELDS}}}`, HOUR, ctx)).mangas[0];
+  if (!isComic(manga)) throw new Error(`Shikimori has no manga ${id}`);
+  return manga;
 };
 
-/** What belongs together most comes first. */
-export const RELATIONS = ["parent_story", "prequel", "sequel", "side_story", "spin_off", "full_story", "summary", "alternative_version", "alternative_setting", "adaptation", "character", "other"];
-export const related = (m: any, ctx: V.Context): any[] => (m.related ?? []).filter((r: any) => allowed(ctx)(r.manga));
-export const relatedItem = (r: any, ctx: V.Context): V.SeriesItem =>
-  item(r.manga, ctx, { relationKind: relationKind(r.relationKind), relation: say(ctx)(RELATIONS.includes(r.relationKind) ? (`rel_${r.relationKind}` as Word) : "rel_other"), subtitle: [kind(r.manga, ctx), r.manga.airedOn?.year].filter(Boolean).join(" · ") });
-const LISTED: Record<string, V.TrackingStatus> = { planned: "planned", watching: "reading", rewatching: "rereading", completed: "completed", on_hold: "onHold", dropped: "dropped" };
+/** Relations in the order in which they are shown, closest first. */
+export const RELATION_ORDER = [
+  "parent_story", "prequel", "sequel", "side_story", "spin_off", "full_story", "summary", "alternative_version", "alternative_setting", "adaptation",
+  "character", "other",
+];
+export const shownRelations = (m: any, ctx: V.Context): any[] => (m.related ?? []).filter((r: any) => isAllowed(ctx)(r.manga));
+export const toRelatedItem = (r: any, ctx: V.Context): V.SeriesItem =>
+  toSeriesItem(
+    r.manga, ctx,
+    {
+      relationKind: toRelationKind(r.relationKind),
+      relation: translator(ctx)(RELATION_ORDER.includes(r.relationKind) ? (`rel_${r.relationKind}` as TextKey) : "rel_other"),
+      subtitle: [typeName(r.manga, ctx), r.manga.airedOn?.year].filter(Boolean).join(" · "),
+    },
+  );
+const LIST_STATUSES: Record<string, V.TrackingStatus> = {
+  planned: "planned", watching: "reading", rewatching: "rereading", completed: "completed", on_hold: "onHold", dropped: "dropped",
+};
 
-export async function series(address: string, ctx: V.Context): Promise<V.SeriesForm> {
+export async function series(idOrSlug: string, ctx: V.Context): Promise<V.SeriesForm> {
   // Addresses on the site look like "z44347-one-punch-man".
-  const id = Number(/^[a-z]*(\d+)/.exec(address)?.[1]);
-  const t = say(ctx);
-  const [m, near] = await Promise.all([
-    record(id, ctx),
-    optional(rest(`mangas/${id}/similar`, {}, DAY, ctx), []),
+  const id = Number(/^[a-z]*(\d+)/.exec(idOrSlug)?.[1]);
+  const translate = translator(ctx);
+  const [manga, similarSeries] = await Promise.all([
+    fetchSeries(id, ctx),
+    withFallback(fetchRest(`mangas/${id}/similar`, {}, DAY, ctx), []),
   ]);
-  const name = title(m, ctx);
-  const alternatives = names(m).filter((n) => n !== name);
+  const title = displayTitle(manga, ctx);
+  const altTitles = allTitles(manga).filter((n) => n !== title);
 
-  const counts: any[] = [...(m.scoresStats ?? [])].sort((a, b) => b.score - a.score);
-  const votes = sum(counts.map((c) => c.count));
-  const lists: any[] = (m.statusesStats ?? []).filter((s: any) => s.count && s.status in LISTED);
-  const average = votes ? (sum(counts.map((c) => c.score * c.count)) / votes).toFixed(2) : undefined;
-  // New series have neither.
-  const main: string | undefined = m.score ? String(m.score) : average;
+  const sortedScores: any[] = [...(manga.scoresStats ?? [])].sort((a, b) => b.score - a.score);
+  const votes = sum(sortedScores.map((c) => c.count));
+  const lists: any[] = (manga.statusesStats ?? []).filter((s: any) => s.count && s.status in LIST_STATUSES);
+  const average = votes ? (sum(sortedScores.map((c) => c.score * c.count)) / votes).toFixed(2) : undefined;
+  // New series have neither a score nor votes.
+  const score: string | undefined = manga.score ? String(manga.score) : average;
 
-  const staff: any[] = (m.personRoles ?? []).filter((r: any) => r.person);
+  const staff: any[] = (manga.personRoles ?? []).filter((r: any) => r.person);
   const authors = staff.filter((r) => r.rolesEn.some((role: string) => /story|creator|writ|script/i.test(role)));
   const artists = staff.filter((r) => r.rolesEn.some((role: string) => /\bart\b|illustrat/i.test(role)));
-  const ofKind = (kind: string): V.Chip[] => (m.genres ?? []).filter((g: any) => g.kind === kind).map((g: any) => ({ text: named(g, ctx), action: genreSearch(g) }));
-  const picture = (o: any): string | undefined => o.poster?.mainUrl ?? undefined;
-  const jobs = (r: any) => unique([authors.includes(r) && t("author"), artists.includes(r) && t("artist")]).join(", ");
-  const people = (roles: any[]) => roles.map((r): V.Person => ({
-    name: named(r.person, ctx), image: picture(r.person), detail: jobs(r), action: { type: "openPage", page: { id: "person", title: named(r.person, ctx), params: { id: r.person.id } } },
+  const genreChips = (kind: string): V.Chip[] =>
+    (manga.genres ?? []).filter((g: any) => g.kind === kind).map((g: any) => ({ text: localName(g, ctx), action: openGenreSearch(g) }));
+  const imageUrl = (o: any): string | undefined => o.poster?.mainUrl ?? undefined;
+  const roleLabel = (r: any) => unique([authors.includes(r) && translate("author"), artists.includes(r) && translate("artist")]).join(", ");
+  const toPeople = (roles: any[]) => roles.map((r): V.Person => ({
+    name: localName(r.person, ctx), image: imageUrl(r.person), detail: roleLabel(r), action: {
+      type: "openPage", page: { id: "person", title: localName(r.person, ctx), params: { id: r.person.id } },
+    },
   }));
-  const sites = links(m, ctx);
-  const connected = related(m, ctx);
-  const similar = near.filter(isComic).slice(0, 30).map((s: any) => String(s.id));
+  const links = toLinkRows(manga, ctx);
+  const relations = shownRelations(manga, ctx);
+  const similarIds = similarSeries.filter(isComic).slice(0, 30).map((s: any) => String(s.id));
 
-  const groups: [Word, (string | null | undefined)[]][] = [
-    ["names_russian", [m.russian, m.licenseNameRu]], ["names_romaji", [m.name]], ["names_english", [m.english]], ["names_original", [m.japanese]], ["names_other", m.synonyms ?? []],
+  const titleGroups: [TextKey, (string | null | undefined)[]][] = [
+    ["names_russian", [manga.russian, manga.licenseNameRu]], ["names_romaji", [manga.name]], ["names_english", [manga.english]], ["names_original", [manga.japanese]], ["names_other", manga.synonyms ?? []],
   ];
   return {
     language: isEnglish(ctx) ? "en" : "ru",
-    id: String(m.id), title: name, altTitles: alternatives, authors: unique<string>([...authors, ...artists].map((r) => named(r.person, ctx))), cover: cover(m), url: m.url,
-    otherTitle: original(m, ctx), flag: spelled(m).country,
-    names: groups.map(([word, list]) => ({ title: t(word), chips: unique<string>(list.map((n) => n?.trim())).map((text) => ({ text })) })).filter((g) => g.chips.length),
-    reading: m.kind === "manhwa" || m.kind === "manhua" ? "vertical" : "rightToLeft",
-    ...spelled(m), mature: m.isCensored ?? false, warning: m.isCensored ? t("adult") : undefined,
+    id: String(manga.id), title, altTitles, authors: unique<string>([...authors, ...artists].map((r) => localName(r.person, ctx))), cover: coverUrl(manga), url: manga.url,
+    otherTitle: originalTitle(manga, ctx), flag: titleFields(manga).country,
+    names: titleGroups.map(([word, list]) => ({
+      title: translate(word), chips: unique<string>(list.map((n) => n?.trim())).map((text) => ({ text })),
+    })).filter((g) => g.chips.length),
+    reading: manga.kind === "manhwa" || manga.kind === "manhua" ? "vertical" : "rightToLeft",
+    ...titleFields(manga), mature: manga.isCensored ?? false, warning: manga.isCensored ? translate("adult") : undefined,
 
-    kind: kind(m, ctx) ? { text: kind(m, ctx)! } : undefined, highlights: ofKind("demographic"),
-    status: PUBLICATION[m.status], started: m.airedOn?.year ? String(m.airedOn.year) : undefined, ended: m.releasedOn?.year ? String(m.releasedOn.year) : undefined,
-    // Only known once a series has ended.
-    latestChapter: label(m.chapters) ?? undefined, chapterCount: m.chapters || undefined, volumeCount: m.volumes || undefined,
-    writers: people(authors), artists: people(artists),
+    kind: typeName(manga, ctx) ? { text: typeName(manga, ctx)! } : undefined, highlights: genreChips("demographic"),
+    status: PUBLICATION[manga.status], started: manga.airedOn?.year ? String(manga.airedOn.year) : undefined, ended: manga.releasedOn?.year ? String(manga.releasedOn.year) : undefined,
+    // Shikimori only has the number of chapters once a series has ended.
+    latestChapter: formatNumber(manga.chapters) ?? undefined, chapterCount: manga.chapters || undefined, volumeCount: manga.volumes || undefined,
+    writers: toPeople(authors), artists: toPeople(artists),
 
-    score: main ? {
-      value: main, votes, average, note: votes ? t("scoreNote") : undefined,
-      counts: votes ? scoreCounts((score) => counts.find((c) => c.score === score)?.count) : [],
+    score: score ? {
+      value: score, votes, average, note: votes ? translate("scoreNote") : undefined,
+      counts: votes ? scoreCounts((score) => sortedScores.find((c) => c.score === score)?.count) : [],
     } : undefined,
     readers: sum(lists.map((s) => s.count)) || undefined,
-    lists: lists.map((s) => ({ status: LISTED[s.status], title: t(`list_${s.status}` as Word), count: s.count })),
+    lists: lists.map((s) => ({ status: LIST_STATUSES[s.status], title: translate(`list_${s.status}` as TextKey), count: s.count })),
 
-    description: bbcode(m.description ?? "") || undefined,
-    genres: (m.genres ?? []).map((g: any) => named(g, ctx)), tags: [...ofKind("genre"), ...ofKind("theme")],
+    description: bbcodeToMarkdown(manga.description ?? "") || undefined,
+    genres: (manga.genres ?? []).map((g: any) => localName(g, ctx)), tags: [...genreChips("genre"), ...genreChips("theme")],
     details: [
-      { label: t("publisher"), chips: (m.publishers ?? []).map((p: any): V.Chip => ({ text: p.name, action: search({ publisher: { type: "multiSelect", include: [p.id] } }) })) },
-      { label: t("licensor"), value: m.licensors?.join(", ") },
+      {
+        label: translate("publisher"),
+        chips: (manga.publishers ?? []).map((p: any): V.Chip => ({
+          text: p.name, action: openSearch({ publisher: { type: "multiSelect", include: [p.id] } }),
+        })),
+      },
+      { label: translate("licensor"), value: manga.licensors?.join(", ") },
     ],
-    characters: (m.characterRoles ?? []).filter((r: any) => r.rolesEn.includes("Main") && r.character).slice(0, 12)
-      .map(({ character: c }: any) => ({ name: named(c, ctx), image: picture(c), action: { type: "openPage", page: { id: "character", title: named(c, ctx), params: { id: c.id } } } })),
-    links: sites,
+    characters: (manga.characterRoles ?? []).filter((r: any) => r.rolesEn.includes("Main") && r.character).slice(0, 12)
+      .map(({ character: c }: any) => ({
+        name: localName(c, ctx), image: imageUrl(c),
+        action: { type: "openPage", page: { id: "character", title: localName(c, ctx), params: { id: c.id } } },
+      })),
+    links,
 
     tabs: [
       { id: "about", parts: ["description", "tags", "scores", "lists", "characters", "authors", "alike", "details", "links"] },
       { id: "related", parts: ["related"] },
     ],
     parts: {
-      tags: { title: t("genres") },
-      ...(main ? { scores: { count: String(votes), subtitle: `${main} · ${t(`score_${Math.min(10, Math.max(1, Math.floor(Number(main))))}` as Word)}` } } : {}),
-      ...(similar.length ? { alike: { load: `similar:${similar.join(",")}` } } : {}),
-      ...(connected.length ? { related: {
-        load: `related:${m.id}`, count: String(connected.length), shows: "list" as const,
-        selectors: connected.length > 3 ? [{ id: "sort", style: "menu", options: [{ id: "relation", title: t("byRelation") }, { id: "year", title: t("byYear") }] }] : undefined,
-        seeAll: m.franchise ? { type: "openPage", page: { id: "franchise", title: t("franchise"), params: { name: m.franchise } } } : undefined,
+      tags: { title: translate("genres") },
+      ...(score ? { scores: {
+        count: String(votes), subtitle: `${score} · ${translate(`score_${Math.min(10, Math.max(1, Math.floor(Number(score))))}` as TextKey)}`,
+      } } : {}),
+      ...(similarIds.length ? { alike: { load: `similar:${similarIds.join(",")}` } } : {}),
+      ...(relations.length ? { related: {
+        load: `related:${manga.id}`, count: String(relations.length), shows: "list" as const,
+        selectors: relations.length > 3
+          ? [{ id: "sort", style: "menu", options: [{ id: "relation", title: translate("byRelation") }, { id: "year", title: translate("byYear") }] }]
+          : undefined,
+        seeAll: manga.franchise ? { type: "openPage", page: { id: "franchise", title: translate("franchise"), params: { name: manga.franchise } } } : undefined,
       } } : {}),
     },
   };
 }
 
 export async function covers(id: string, ctx: V.Context): Promise<V.Cover[]> {
-  const poster = (await ask(`{mangas(ids:"${Number(id)}",censored:false){poster{originalUrl main2xUrl}}}`, DAY, ctx)).mangas[0]?.poster;
+  const poster = (await runCachedQuery(`{mangas(ids:"${Number(id)}",censored:false){poster{originalUrl main2xUrl}}}`, DAY, ctx)).mangas[0]?.poster;
   return poster ? [{ image: poster.originalUrl, thumbnail: poster.main2xUrl }] : [];
 }

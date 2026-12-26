@@ -2,21 +2,22 @@ import type * as V from "../sdk/vendetta";
 
 export const option = (id: string, title: string, group?: string): V.FilterOption => ({ id, title, group });
 
-/** Reads what was chosen in the search filters. */
-export function chosen(values: Record<string, V.FilterValue>) {
-  const of = <T extends V.FilterValue["type"]>(id: string, type: T) => (values[id]?.type === type ? (values[id] as Extract<V.FilterValue, { type: T }>) : undefined);
-  const list = (items?: string[]) => (items?.length ? items : undefined);
+/** Wraps the chosen values of the search filters in typed getters. */
+export function readFilters(values: Record<string, V.FilterValue>) {
+  const getValue = <T extends V.FilterValue["type"]>(id: string, type: T) =>
+    (values[id]?.type === type ? (values[id] as Extract<V.FilterValue, { type: T }>) : undefined);
+  const nonEmpty = (items?: string[]) => (items?.length ? items : undefined);
   return {
-    text: (id: string) => of(id, "text")?.value.trim() || undefined,
-    choice: (id: string) => of(id, "select")?.value || undefined,
-    include: (id: string) => list(of(id, "multiSelect")?.include),
-    exclude: (id: string) => list(of(id, "multiSelect")?.exclude),
-    on: (id: string) => of(id, "toggle")?.value || undefined,
-    min: (id: string) => of(id, "range")?.min ?? undefined,
-    max: (id: string) => of(id, "range")?.max ?? undefined,
+    text: (id: string) => getValue(id, "text")?.value.trim() || undefined,
+    select: (id: string) => getValue(id, "select")?.value || undefined,
+    include: (id: string) => nonEmpty(getValue(id, "multiSelect")?.include),
+    exclude: (id: string) => nonEmpty(getValue(id, "multiSelect")?.exclude),
+    toggle: (id: string) => getValue(id, "toggle")?.value || undefined,
+    min: (id: string) => getValue(id, "range")?.min ?? undefined,
+    max: (id: string) => getValue(id, "range")?.max ?? undefined,
   };
 }
 
-/** Opens the search with these filters. */
-export const search = (filters: Record<string, V.FilterValue>): V.Action => ({ type: "openSearch", filters });
-export const include = (id: string, value: string): V.Action => search({ [id]: { type: "multiSelect", include: [value] } });
+/** Creates the action that opens the search with the given filters. */
+export const openSearch = (filters: Record<string, V.FilterValue>): V.Action => ({ type: "openSearch", filters });
+export const openSearchIncluding = (id: string, value: string): V.Action => openSearch({ [id]: { type: "multiSelect", include: [value] } });

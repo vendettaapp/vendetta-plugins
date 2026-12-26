@@ -1,65 +1,71 @@
 import type * as V from "../../sdk/vendetta";
-import { flag } from "../../shared/links";
-import { plain, unique } from "../../shared/text";
-import { DEMOGRAPHICS, STATUSES, TYPES, isMature } from "./api";
+import { countryOfLanguage } from "../../shared/links";
+import { toPlainText, unique } from "../../shared/text";
+import { DEMOGRAPHICS, STATUS_NAMES, TYPE_NAMES, isMature } from "./api";
 
-/** The site offers 120, 180, 240, 280, 360, 480, 560, 720 and 960. */
-export const image = (cover: any, width = 360): string | undefined => cover?.url_template?.replace("{width}", String(width)).replace("{format}", "jpg");
+/** The address of a cover. The available widths are 120, 180, 240, 280, 360, 480, 560, 720 and 960. */
+export const imageUrl = (cover: any, width = 360): string | undefined => cover?.url_template?.replace("{width}", String(width)).replace("{format}", "jpg");
 
-/** The main title in the reader's language, else in English, else as it is read out where it comes from. */
-export function title(s: any, ctx: V.Context): string {
+/** The primary title in the user's language, in English or romanized, whichever exists first. */
+export function displayTitle(s: any, ctx: V.Context): string {
   if (s.title) return s.title;
-  const primary = (test: (language: string) => boolean) => s.titles?.find((t: any) => t.is_primary && test(t.language))?.title;
-  const own = ctx.locale.slice(0, 2).toLowerCase();
-  return primary((l) => l === own) ?? primary((l) => l === "en") ?? primary((l) => l.endsWith("-Latn")) ?? s.titles?.[0]?.title ?? "Untitled";
+  const findPrimary = (matches: (language: string) => boolean) => s.titles?.find((t: any) => t.is_primary && matches(t.language))?.title;
+  const userLanguage = ctx.locale.slice(0, 2).toLowerCase();
+  return findPrimary((l) => l === userLanguage) ?? findPrimary((l) => l === "en") ?? findPrimary((l) => l.endsWith("-Latn")) ?? s.titles?.[0]?.title ?? "Untitled";
 }
 
 export const isDemographic = (t: any) => DEMOGRAPHICS.includes(t.name);
 export const isGenre = (t: any) => t.is_genre || isDemographic(t);
-/** The top of the tree it is in. */
+/** The top level of the tag's path. */
 export const categoryOf = (t: any): string => t.name_path?.split(" > ")[0] || "Other";
-export const genres = (s: any): string[] => (s.tags ?? []).filter(isGenre).map((t: any) => t.name);
-const kind = (s: any): string | undefined =>
-  [TYPES[s.type], (s.tags ?? []).find(isDemographic)?.name].filter(Boolean).join(" · ") || undefined;
-export const year = (day?: string | null) => day?.slice(0, 4);
+export const genreNames = (s: any): string[] => (s.tags ?? []).filter(isGenre).map((t: any) => t.name);
+const typeLabel = (s: any): string | undefined =>
+  [TYPE_NAMES[s.type], (s.tags ?? []).find(isDemographic)?.name].filter(Boolean).join(" · ") || undefined;
+export const yearOf = (date?: string | null) => date?.slice(0, 4);
 
-/** What the app chooses the language of titles by. */
-export const named = (s: any) => {
-  const of = (language: string): string | undefined => {
-    const all = (s.titles ?? []).filter((t: any) => t.language === language);
-    return (all.find((t: any) => t.is_primary) ?? all[0])?.title;
+/** The titles by language and the country, from which the app picks the title to show. */
+export const titleFields = (s: any) => {
+  const findTitle = (language: string): string | undefined => {
+    const titles = (s.titles ?? []).filter((t: any) => t.language === language);
+    return (titles.find((t: any) => t.is_primary) ?? titles[0])?.title;
   };
-  // Entries of a library come without it.
-  const own: string | undefined = s.original_language ?? s.titles?.find((t: any) => t.traits?.includes("native"))?.language;
-  return { country: flag(own), titles: { english: of("en"), romanized: own && of(`${own}-Latn`), original: own && of(own) } };
+  // Library entries don't contain `original_language`.
+  const originalLanguage: string | undefined = s.original_language ?? s.titles?.find((t: any) => t.traits?.includes("native"))?.language;
+  return {
+    country: countryOfLanguage(originalLanguage),
+    titles: {
+      english: findTitle("en"), romanized: originalLanguage && findTitle(`${originalLanguage}-Latn`),
+      original: originalLanguage && findTitle(originalLanguage),
+    },
+  };
 };
-export const item = (s: any, ctx: V.Context, extra: Partial<V.SeriesItem> = {}): V.SeriesItem => ({
-  id: String(s.id), title: title(s, ctx), cover: image(s.cover), subtitle: kind(s), genres: genres(s), kind: TYPES[s.type],
-  status: s.status in STATUSES ? s.status : undefined, score: s.rating ? String(Math.round(s.rating)) : undefined, mature: isMature(s), ...named(s), ...extra,
+export const toSeriesItem = (s: any, ctx: V.Context, extra: Partial<V.SeriesItem> = {}): V.SeriesItem => ({
+  id: String(s.id), title: displayTitle(s, ctx), cover: imageUrl(s.cover), subtitle: typeLabel(s), genres: genreNames(s), kind: TYPE_NAMES[s.type],
+  status: s.status in STATUS_NAMES ? s.status : undefined, score: s.rating ? String(Math.round(s.rating)) : undefined, mature: isMature(s), ...titleFields(s), ...extra,
 });
-/** How many places it went up in a week. */
-export function climbed(s: any, within: "global" | "type"): number | undefined {
-  const { current, history } = s.popularity?.[within] ?? {};
+/** The number of positions that a series gained within a week. */
+export function positionsGained(s: any, scope: "global" | "type"): number | undefined {
+  const { current, history } = s.popularity?.[scope] ?? {};
   return current && history?.["1w"] ? history["1w"] - current : undefined;
 }
-export const stackItem = (s: any): V.Collection => ({
+export const toStackCard = (s: any): V.Collection => ({
   title: s.title,
   subtitle: s.owner?.name ? `by ${s.owner.name}` : undefined,
   note: `${s.entry_count} series`,
-  covers: unique<string>((s.covers ?? []).slice(0, 3).map((c: any) => image(c.cover, 240))),
+  covers: unique<string>((s.covers ?? []).slice(0, 3).map((c: any) => imageUrl(c.cover, 240))),
   action: { type: "openPage", page: { id: "stack", title: s.title, params: { id: String(s.id) } } },
 });
 
-export function detailedItem(s: any, ctx: V.Context): V.SeriesItem {
+export function toDetailedItem(s: any, ctx: V.Context): V.SeriesItem {
   const stats: V.Stat[] = [];
   if (s.rating) stats.push({ icon: "star", value: String(Math.round(s.rating)) });
   if (s.popularity?.global?.current) stats.push({ icon: "trophy", value: `#${s.popularity.global.current}` });
   if (s.total_chapters) stats.push({ icon: "book", value: String(s.total_chapters) });
-  return item(s, ctx, {
-    subtitle: [kind(s), year(s.published?.start_date), STATUSES[s.status]].filter(Boolean).join(" · "),
-    description: s.description ? plain(s.description).slice(0, 240) : undefined,
+  return toSeriesItem(s, ctx, {
+    subtitle: [typeLabel(s), yearOf(s.published?.start_date), STATUS_NAMES[s.status]].filter(Boolean).join(" · "),
+    description: s.description ? toPlainText(s.description).slice(0, 240) : undefined,
     stats,
-    tags: genres(s).slice(0, 4),
+    tags: genreNames(s).slice(0, 4),
   });
 }
-export const typePage = (type: string): V.Action => ({ type: "openPage", page: { id: "type", title: TYPES[type], params: { type } } });
+export const openType = (type: string): V.Action => ({ type: "openPage", page: { id: "type", title: TYPE_NAMES[type], params: { type } } });

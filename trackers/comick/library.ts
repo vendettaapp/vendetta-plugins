@@ -1,17 +1,17 @@
 import type * as V from "../../sdk/vendetta";
 import { API } from "../../shared/comick";
-import { unlessMissing } from "../../shared/missing";
-import { ORIGINS, STATUSES, TRANSLATIONS } from "./api";
-import { kind, named, title } from "./mapping";
+import { nullIfNotFound } from "../../shared/errors";
+import { TYPE_NAMES, STATUSES, TRANSLATION_STATUSES } from "./api";
+import { typeLabel, titleFields, displayTitle } from "./mapping";
 
-const LIBRARY = `${API}/integrations/v1`;
-const entryUrl = (id: string) => `${LIBRARY}/me/library/${encodeURIComponent(id)}`;
-/** Comick numbers them from 1. */
-export const TRACKING: V.TrackingStatus[] = ["reading", "completed", "onHold", "dropped", "planned"];
+const LIBRARY_API = `${API}/integrations/v1`;
+const entryUrl = (id: string) => `${LIBRARY_API}/me/library/${encodeURIComponent(id)}`;
+/** The site's status numbers start at 1. */
+export const TRACKING_STATUSES: V.TrackingStatus[] = ["reading", "completed", "onHold", "dropped", "planned"];
 
-function tracking(entry: any): V.Tracking {
+function toTracking(entry: any): V.Tracking {
   return {
-    status: TRACKING[entry.status - 1] ?? "reading",
+    status: TRACKING_STATUSES[entry.status - 1] ?? "reading",
     chapter: entry.progress?.number ?? null,
     volume: entry.progress?.volume ?? null,
     score: entry.rating === null || entry.rating === undefined ? null : Number(entry.rating),
@@ -19,50 +19,50 @@ function tracking(entry: any): V.Tracking {
 }
 
 export async function account(ctx: V.Context): Promise<V.Account> {
-  const me = await ctx.http.json(`${LIBRARY}/me`);
-  return { id: me.id, name: me.username ?? "Comick reader", avatar: me.avatar_url ?? undefined };
+  const me = await ctx.http.json(`${LIBRARY_API}/me`);
+  return { id: me.id, name: me.username ?? "Comick user", avatar: me.avatar_url ?? undefined };
 }
 
 export const library: NonNullable<V.Plugin["library"]> = {
   async list(cursor, ctx) {
-    const r = await ctx.http.json(`${LIBRARY}/me/library`, { query: { media_type: "manga", limit: 100, cursor } });
+    const response = await ctx.http.json(`${LIBRARY_API}/me/library`, { query: { media_type: "manga", limit: 100, cursor } });
     return {
-      entries: r.data.map((e: any): V.LibraryEntry => ({
+      entries: response.data.map((e: any): V.LibraryEntry => ({
         item: {
           id: e.hid,
-          title: title({ ...e, md_titles: e.titles }),
+          title: displayTitle({ ...e, md_titles: e.titles }),
           otherTitles: [...new Set<string>([e.title, ...(e.titles ?? []).map((t: any) => t.title)].filter(Boolean))],
           cover: e.cover_url ?? undefined,
-          subtitle: kind(e),
-          ...named({ ...e, md_titles: e.titles }),
+          subtitle: typeLabel(e),
+          ...titleFields({ ...e, md_titles: e.titles }),
           chapter: e.last_released_number ?? undefined,
           updatedAt: e.last_released_at ?? undefined,
           facets: {
-            Type: ORIGINS[e.country] ?? "Other",
+            Type: TYPE_NAMES[e.country] ?? "Other",
             Publication: STATUSES[e.publication_status] || "Unknown",
-            Translation: TRANSLATIONS[e.translation_completed ? "completed" : e.translation_status] ?? "Unknown",
+            Translation: TRANSLATION_STATUSES[e.translation_completed ? "completed" : e.translation_status] ?? "Unknown",
           },
         },
-        tracking: tracking(e),
+        tracking: toTracking(e),
         updatedAt: e.updated_at,
         readAt: e.progressed_at ?? undefined,
         addedAt: e.followed_at ?? undefined,
       })),
-      cursor: r.next_cursor,
+      cursor: response.next_cursor,
     };
   },
   async get(id, ctx) {
-    const found = await unlessMissing(ctx.http.json(entryUrl(id)));
-    return found && tracking(found.data);
+    const response = await nullIfNotFound(ctx.http.json(entryUrl(id)));
+    return response && toTracking(response.data);
   },
   save(id, wanted, current, ctx) {
-    // Everything is optional except the status of a new entry, and omitted fields keep their value.
+    // Only a new entry requires a status. Omitted fields keep their value.
     const body: Record<string, unknown> = {};
-    const before = current ?? { status: null, chapter: null, volume: null, score: null };
-    if (wanted.status !== before.status) body.status = TRACKING.indexOf(wanted.status) + 1;
-    if (wanted.chapter !== before.chapter || wanted.volume !== before.volume)
+    const previous = current ?? { status: null, chapter: null, volume: null, score: null };
+    if (wanted.status !== previous.status) body.status = TRACKING_STATUSES.indexOf(wanted.status) + 1;
+    if (wanted.chapter !== previous.chapter || wanted.volume !== previous.volume)
       body.progress = wanted.chapter ? { number: wanted.chapter, volume: wanted.volume || null } : null;
-    if (wanted.score !== before.score) body.rating = wanted.score ?? null;
+    if (wanted.score !== previous.score) body.rating = wanted.score ?? null;
     return ctx.http.request(entryUrl(id), {
       method: current ? "PATCH" : "PUT",
       headers: { "content-type": "application/json" },

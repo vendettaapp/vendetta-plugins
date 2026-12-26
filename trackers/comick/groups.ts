@@ -1,47 +1,51 @@
 import type * as V from "../../sdk/vendetta";
 import { API } from "../../shared/comick";
-import { language } from "../../shared/links";
-import { optional } from "../../shared/missing";
-import { compact } from "../../shared/numbers";
-import { HOUR, isoTime } from "../../shared/time";
-import { ORIGINS, allowed, comicPage } from "./api";
-import { chapter, item, kind } from "./mapping";
+import { languageName } from "../../shared/links";
+import { withFallback } from "../../shared/errors";
+import { formatCompact } from "../../shared/numbers";
+import { HOUR, toIsoTime } from "../../shared/time";
+import { TYPE_NAMES, isAllowed, fetchComicSummary } from "./api";
+import { formatChapter, toSeriesItem, typeLabel } from "./mapping";
 
-// Everything a group released. Not in Comick's documentation, but open to everyone like the rest, and only this page depends on it.
+// The releases of a scanlation group. The endpoint is public but undocumented, and only this page uses it.
 
-/** One after the other from the same series count as one release: groups often bring many at once. */
-export interface Release { slug: string; lang: string; at?: string; volume?: string; numbers: string[] }
+/** Consecutive chapters of the same series are one release, because groups often upload many at once. */
+export interface Release { slug: string; language: string; releasedAt?: string; volume?: string; numbers: string[] }
 interface Group { title: string; chapters: number; followers: number; series: { slug: string; country: string; followers: number }[]; releases: Release[]; hasMore: boolean }
 
-const AT_ONCE = 18;
+const PAGE_SIZE = 18;
 
 export const groupPage = (title: string, slug: string): V.PageRef => ({ id: "group", title, params: { slug } });
 
-export function releases(chapters: any[]): Release[] {
-  const all: Release[] = [];
+export function mergeChapters(chapters: any[]): Release[] {
+  const releases: Release[] = [];
   for (const c of chapters) {
-    const last = all.at(-1);
+    const previous = releases.at(-1);
     if (!c.md_comics) continue;
-    if (last && c.chap && last.numbers.length && last.slug === c.md_comics.slug && last.lang === c.lang) last.numbers.push(c.chap);
-    else all.push({ slug: c.md_comics.slug, lang: c.lang, at: isoTime(c.created_at), volume: c.vol ?? undefined, numbers: c.chap ? [c.chap] : [] });
+    if (previous && c.chap && previous.numbers.length && previous.slug === c.md_comics.slug && previous.language === c.lang) previous.numbers.push(c.chap);
+    else releases.push({
+      slug: c.md_comics.slug, language: c.lang, releasedAt: toIsoTime(c.created_at), volume: c.vol ?? undefined, numbers: c.chap ? [c.chap] : [],
+    });
   }
-  return all;
+  return releases;
 }
-/** "Ch. 79", "Ch. 78, 79" or "Ch. 1–79". Some are ranges already, such as "9 - 11". */
-export function called({ numbers, volume }: Release): string | undefined {
-  const sorted = [...new Set(numbers)].sort((a, b) => Number.parseFloat(a) - Number.parseFloat(b)).map((n) => n.split(/\s*-\s*/));
+/** Formats chapter numbers as "Ch. 79", "Ch. 78, 79" or "Ch. 1–79". Some labels already are ranges, such as "9 - 11". */
+export function formatReleaseChapters({ numbers: chapters, volume }: Release): string | undefined {
+  const sorted = [...new Set(chapters)].sort((a, b) => Number.parseFloat(a) - Number.parseFloat(b)).map((n) => n.split(/\s*-\s*/));
   if (!sorted.length) return volume ? `Vol. ${volume}` : undefined;
-  return chapter(sorted.length < 3 ? sorted.map((n) => n.join("–")).join(", ") : `${sorted[0]![0]}–${sorted.at(-1)!.at(-1)}`);
+  return formatChapter(sorted.length < 3 ? sorted.map((n) => n.join("–")).join(", ") : `${sorted[0]![0]}–${sorted.at(-1)!.at(-1)}`);
 }
 
-/** Every answer has all series of the group and is a megabyte large, so only what is shown stays. */
-const group = (slug: string, page: number, ctx: V.Context): Promise<Group> =>
+/** Fetches and caches only the fields that are shown. Every response contains all series of the group and is about 1 MB. */
+const fetchGroup = (slug: string, page: number, ctx: V.Context): Promise<Group> =>
   ctx.memo(`group:${slug}:${page}`, HOUR / 4, async () => {
     const g = await ctx.http.json(`${API}/group/${encodeURIComponent(slug)}`, { query: { page } });
     return {
       title: g.group.title, chapters: g.group.chapter_count ?? g.total, followers: g.group.follow_count ?? 0,
-      series: g.comics.map((c: any) => ({ slug: c.slug, country: c.country, followers: c.user_follow_count ?? 0 })).sort((a: any, b: any) => b.followers - a.followers),
-      releases: releases(g.chapters), hasMore: g.chapters.length > 0 && page * g.limit < g.total,
+      series: g.comics.map((c: any) => ({
+        slug: c.slug, country: c.country, followers: c.user_follow_count ?? 0,
+      })).sort((a: any, b: any) => b.followers - a.followers),
+      releases: mergeChapters(g.chapters), hasMore: g.chapters.length > 0 && page * g.limit < g.total,
     };
   });
 
@@ -51,53 +55,70 @@ export const groupSections: V.Section[] = [
     id: "groupReleases",
     selectors: [
       { id: "show", options: [{ id: "latest", title: "Latest Chapters" }, { id: "series", title: "All Series" }] },
-      { id: "origin", style: "menu", options: [{ id: "all", title: "All types" }, { id: "Manga", title: "Manga" }, { id: "Manhwa", title: "Manhwa" }, { id: "Manhua", title: "Manhua" }, { id: "Others", title: "Others" }] },
+      {
+        id: "origin", style: "menu",
+        options: [
+          { id: "all", title: "All types" }, { id: "Manga", title: "Manga" }, { id: "Manhwa", title: "Manhwa" }, { id: "Manhua", title: "Manhua" },
+          { id: "Others", title: "Others" },
+        ],
+      },
     ],
     placeholder: "updates",
     endless: true,
   },
 ];
 
-export async function groupNumbers(slug: string, ctx: V.Context): Promise<V.SectionContent> {
-  const [g, rated] = await Promise.all([
-    group(slug, 1, ctx),
-    optional(ctx.http.json(`${API}/group/${encodeURIComponent(slug)}/rating`, { cacheSeconds: HOUR }), null),
+export async function fetchGroupStats(slug: string, ctx: V.Context): Promise<V.SectionContent> {
+  const [group, rating] = await Promise.all([
+    fetchGroup(slug, 1, ctx),
+    withFallback(ctx.http.json(`${API}/group/${encodeURIComponent(slug)}/rating`, { cacheSeconds: HOUR }), null),
   ]);
-  const items: V.Stat[] = [{ icon: "book", value: compact(g.series.length), label: "Series" }, { icon: "list", value: compact(g.chapters), label: "Chapters" }];
-  if (g.followers) items.push({ icon: "bookmark", value: compact(g.followers), label: "Followers" });
-  if (rated?.rating_count) items.push({ icon: "star", value: Number(rated.rating).toFixed(1), label: `${compact(rated.rating_count)} votes` });
+  const items: V.Stat[] = [
+    { icon: "book", value: formatCompact(group.series.length), label: "Series" },
+    { icon: "list", value: formatCompact(group.chapters), label: "Chapters" },
+  ];
+  if (group.followers) items.push({ icon: "bookmark", value: formatCompact(group.followers), label: "Followers" });
+  if (rating?.rating_count) items.push({ icon: "star", value: Number(rating.rating).toFixed(1), label: `${formatCompact(rating.rating_count)} votes` });
   return { component: { type: "numbers", layout: "strip", items } };
 }
 
-/** `cursor` is the page on Comick and the place in it. */
-export async function groupReleases(slug: string, selected: Record<string, string>, cursor: string | null, ctx: V.Context): Promise<V.SectionContent> {
+/** The cursor contains the page on Comick and the offset in that page. */
+export async function fetchGroupReleases(slug: string, selected: Record<string, string>, cursor: string | null, ctx: V.Context): Promise<V.SectionContent> {
   const showsSeries = selected.show === "series";
   const origin = selected.origin && selected.origin !== "all" ? selected.origin : undefined;
-  let [page, place] = (cursor ?? "1:0").split(":").map(Number) as [number, number];
+  let [page, offset] = (cursor ?? "1:0").split(":").map(Number) as [number, number];
   let items: V.SeriesItem[] = [];
   let next: string | null = null;
-  // Not everything may be shown, so look a little further until there is something.
+  // Filtered releases can leave a page almost empty, so up to four pages are fetched.
   for (let tries = 0; tries < 4 && items.length < 6; tries++) {
-    const g = await group(slug, page, ctx);
-    const origins = new Map(g.series.map((s) => [s.slug, ORIGINS[s.country] ?? "Others"]));
-    const fits = (s: { slug: string }) => !origin || (origins.get(s.slug) ?? "Others") === origin;
-    const all: (Release | { slug: string })[] = (showsSeries ? g.series : g.releases).filter(fits);
-    const some = all.slice(place, place + AT_ONCE);
-    // The answer doesn't say who a series is for, nor by which id lists know it.
-    const slugs = [...new Set(some.map((s) => s.slug))];
-    const known = new Map(await Promise.all(slugs.map(async (s) => [s, await comicPage(s, ctx)] as const)));
-    items.push(...some.flatMap((one) => {
-      const comic = known.get(one.slug);
-      if (!comic || !allowed(ctx)(comic)) return [];
-      if (!("numbers" in one)) return [item(comic)];
-      const lang = one.lang === "en" ? undefined : (language(one.lang) ?? one.lang);
-      return [item(comic, { chapter: called(one), updatedAt: one.at, subtitle: [kind(comic), lang].filter(Boolean).join(" · ") || undefined })];
+    const group = await fetchGroup(slug, page, ctx);
+    const origins = new Map(group.series.map((s) => [s.slug, TYPE_NAMES[s.country] ?? "Others"]));
+    const hasOrigin = (s: { slug: string }) => !origin || (origins.get(s.slug) ?? "Others") === origin;
+    const entries: (Release | { slug: string })[] = (showsSeries ? group.series : group.releases).filter(hasOrigin);
+    const shown = entries.slice(offset, offset + PAGE_SIZE);
+    // The response has neither the demographic nor the id that other lists use.
+    const slugs = [...new Set(shown.map((s) => s.slug))];
+    const comicsBySlug = new Map(await Promise.all(slugs.map(async (s) => [s, await fetchComicSummary(s, ctx)] as const)));
+    items.push(...shown.flatMap((entry) => {
+      const comic = comicsBySlug.get(entry.slug);
+      if (!comic || !isAllowed(ctx)(comic)) return [];
+      if (!("numbers" in entry)) return [toSeriesItem(comic)];
+      const languageLabel = entry.language === "en" ? undefined : (languageName(entry.language) ?? entry.language);
+      return [toSeriesItem(
+        comic,
+        {
+          chapter: formatReleaseChapters(entry), updatedAt: entry.releasedAt,
+          subtitle: [typeLabel(comic), languageLabel].filter(Boolean).join(" · ") || undefined,
+        },
+      )];
     }));
-    place += AT_ONCE;
-    if (place < all.length) next = `${page}:${place}`;
-    else if (!showsSeries && g.hasMore) [next, page, place] = [`${page + 1}:0`, page + 1, 0];
+    offset += PAGE_SIZE;
+    if (offset < entries.length) next = `${page}:${offset}`;
+    else if (!showsSeries && group.hasMore) [next, page, offset] = [`${page + 1}:0`, page + 1, 0];
     else { next = null; break; }
   }
-  if (!items.length && !next && !cursor) return { component: { type: "text", layout: "page", title: "Nothing to Show", text: "This group has nothing here that your settings show.", icon: "book" } };
+  if (!items.length && !next && !cursor) return { component: {
+    type: "text", layout: "page", title: "Nothing to Show", text: "Your settings hide everything from this group.", icon: "book",
+  } };
   return { component: { type: "series", layout: showsSeries ? "grid" : "updates", items }, cursor: next };
 }

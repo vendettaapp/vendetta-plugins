@@ -1,4 +1,4 @@
-// The shapes come from Comick's OpenAPI document, version 1.1.0.
+// The responses follow Comick's OpenAPI document, version 1.1.0.
 import { expect, test } from "bun:test";
 import type { Context, Tracking } from "../../sdk/vendetta";
 import plugin from "./plugin";
@@ -13,32 +13,32 @@ const entry = {
 };
 const saved: Tracking = { status: "onHold", chapter: "12.5", volume: null, score: 7.5 };
 
-function site(answer: unknown) {
+function mockSite(response: unknown) {
   const calls: any[] = [];
-  const answers = async (url: string, options: any = {}) => {
+  const respond = async (url: string, options: any = {}) => {
     calls.push({ url: url.replace("https://api.comick.dev/integrations/v1", ""), ...options, body: options.body && JSON.parse(options.body) });
-    if (answer instanceof Error) throw answer;
-    return answer;
+    if (response instanceof Error) throw response;
+    return response;
   };
-  return { calls, ctx: { locale: "en", http: { json: answers, request: answers } } as unknown as Context };
+  return { calls, ctx: { locale: "en", http: { json: respond, request: respond } } as unknown as Context };
 }
 
-test("lists entries", async () => {
-  const { ctx } = site({ data: [entry], next_cursor: "n" });
+test("library lists entries", async () => {
+  const { ctx } = mockSite({ data: [entry], next_cursor: "n" });
   const page = await plugin.library!.list(null, ctx);
   expect(page.cursor).toBe("n");
   expect(page.entries[0]).toMatchObject({ item: { id: "aB3dE5gH", title: "English Name", country: "KR", titles: { english: "English Name" }, otherTitles: ["Romaji Name", "English Name"], subtitle: "Manhwa", chapter: "51", facets: { Type: "Manhwa", Publication: "Ongoing" } }, tracking: saved });
 });
 
-test("a missing entry is null, other failures are not", async () => {
-  const fail = (status: number) => site(Object.assign(new Error(), { status })).ctx;
-  expect(await plugin.library!.get("x", fail(404))).toBeNull();
-  expect(plugin.library!.get("x", fail(503))).rejects.toThrow();
-  expect(await plugin.library!.get("x", site({ data: entry }).ctx)).toEqual(saved);
+test("a missing entry is null, other errors are thrown", async () => {
+  const failWith = (status: number) => mockSite(Object.assign(new Error(), { status })).ctx;
+  expect(await plugin.library!.get("x", failWith(404))).toBeNull();
+  expect(plugin.library!.get("x", failWith(503))).rejects.toThrow();
+  expect(await plugin.library!.get("x", mockSite({ data: entry }).ctx)).toEqual(saved);
 });
 
-test("sends only what changed, so an imported decimal score survives", async () => {
-  const { ctx, calls } = site({});
+test("saving sends only changed fields, so that an imported decimal score isn't rounded", async () => {
+  const { ctx, calls } = mockSite({});
   await plugin.library!.save("x", { ...saved, chapter: "13" }, saved, ctx);
   await plugin.library!.save("x", { status: "planned", chapter: null, volume: null, score: null }, null, ctx);
   await plugin.library!.save("x", { ...saved, chapter: null, score: 9 }, saved, ctx);
@@ -49,38 +49,38 @@ test("sends only what changed, so an imported decimal score survives", async () 
   ]);
 });
 
-test("lists chapter uploads with their groups", async () => {
+test("chapter uploads have groups and stats", async () => {
   const chapter = {
     hid: "5N_wGCXG", chap: "200.5", title: "", vol: null, lang: "en", created_at: "2024-07-13T07:26:03+02:00", up_count: 2094,
     group_name: ["somescans"], md_chapters_groups: [{ md_groups: { title: "Some Scans", slug: "some-scans", official: false } }],
   };
-  const { ctx } = site({ checkVol2Chap1: false, chapters: [chapter, { ...chapter, chap: null, vol: "3", md_chapters_groups: [], group_name: ["Official"], up_count: 0 }] });
+  const { ctx } = mockSite({ checkVol2Chap1: false, chapters: [chapter, { ...chapter, chap: null, vol: "3", md_chapters_groups: [], group_name: ["Official"], up_count: 0 }] });
   const { uploads } = await plugin.chapters("aB3dE5gH", "en", ctx);
   expect(uploads[0]).toMatchObject({ number: "200.5", groups: [{ name: "Some Scans", page: { id: "group", title: "Some Scans", params: { slug: "some-scans" } } }], official: false, releasedAt: "2024-07-13T05:26:03.000Z", stats: [{ value: "2.1k" }] });
   expect(uploads[0]!.title).toBeUndefined();
   expect(uploads[1]).toMatchObject({ volume: "3", groups: ["Official"], official: true, stats: [] });
 });
 
-test("names covers by volume and language", async () => {
-  const { ctx } = site({ comic: { slug: "name" }, md_covers: [{ b2key: "zevXM.jpg", vol: "4.1", locale: "en" }, { b2key: "x.webp", vol: null, locale: null }] });
+test("covers are labelled with volume and language", async () => {
+  const { ctx } = mockSite({ comic: { slug: "name" }, md_covers: [{ b2key: "zevXM.jpg", vol: "4.1", locale: "en" }, { b2key: "x.webp", vol: null, locale: null }] });
   expect(await plugin.covers("aB3dE5gH", ctx)).toEqual([
     { image: "https://meo.comick.pictures/zevXM.jpg", thumbnail: "https://meo.comick.pictures/zevXM-s.jpg", label: "Volume 4.1 · English" },
     { image: "https://meo.comick.pictures/x.webp", thumbnail: "https://meo.comick.pictures/x-s.jpg", label: undefined },
   ]);
 });
 
-test("shows pages that give nothing away", async () => {
-  const answers = async (url: string) => {
+test("previews leave out spoilers", async () => {
+  const respond = async (url: string) => {
     if (url.endsWith("/previews")) return { previews: [{ b2key: "a/0.jpg", spoiler: false }, { b2key: "a/1.jpg", spoiler: true }] };
     return url.includes("/genre") ? [] : { comic: { hid: "x", slug: "x", md_titles: [], mu_comic_categories: [{ score: 48, mu_categories: { title: "Level System", slug: "level-system" } }] } };
   };
-  const ctx = { locale: "en", settings: { matureContent: false, own: {} }, memo: (_: string, __: number, f: () => unknown) => f(), http: { json: answers, request: answers } } as unknown as Context;
+  const ctx = { locale: "en", settings: { matureContent: false, own: {} }, memo: (_: string, __: number, compute: () => unknown) => compute(), http: { json: respond, request: respond } } as unknown as Context;
   const page = await plugin.series("x", ctx) as any;
   expect(page.samples).toEqual([{ image: "https://meo.comick.pictures/a/0-s.jpg", full: "https://meo.comick.pictures/a/0.jpg" }]);
   expect(page.tags).toMatchObject([{ text: "Level System", count: "48" }]);
 });
 
-test("groups links by where they lead", () => {
+test("links are grouped by language and type", () => {
   const rows = linkRows({
     al: "1", mu: "n50wl4o", engtl: "https://tapas.io/series/x",
     urls: { raw: [{ url: "https://comic.naver.com/a", lang: "ko" }], othertl: [
@@ -99,32 +99,32 @@ test("groups links by where they lead", () => {
   });
 });
 
-test("lists leave out what is mature or for someone else", async () => {
+test("home lists leave out mature series and unselected demographics", async () => {
   const comic = (hid: string, demographic: number | null, genres: number[] = [], content_rating = "safe") => ({ hid, title: hid, demographic, genres, content_rating });
-  const all = [comic("shounen", 1), comic("mature", 1, [3], "suggestive"), comic("erotica", 1, [], "erotica"), comic("shoujo", 2), comic("seinen", 3), comic("unstated", null)];
-  const shown = async (own: Record<string, boolean>, matureContent = false, demographic = "all") => {
+  const comics = [comic("shounen", 1), comic("mature", 1, [3], "suggestive"), comic("erotica", 1, [], "erotica"), comic("shoujo", 2), comic("seinen", 3), comic("unstated", null)];
+  const loadHome = async (own: Record<string, boolean>, matureContent = false, demographic = "all") => {
     let gender: unknown;
     const json = async (url: string, options: any) => {
       if (url.includes("/genre")) return [];
       if (url.endsWith("/chapter/")) gender = options.query.gender;
-      if (url.endsWith("/chapter/")) return options.query.page > 1 ? [] : all.map((c) => ({ md_comics: c }));
-      return { news: all, completions: [], recentReviews: [], recentCustomLists: [], trending: { 7: all } };
+      if (url.endsWith("/chapter/")) return options.query.page > 1 ? [] : comics.map((c) => ({ md_comics: c }));
+      return { news: comics, completions: [], recentReviews: [], recentCustomLists: [], trending: { 7: comics } };
     };
-    const ctx = { locale: "en", settings: { matureContent, own }, memo: (_: string, __: number, f: () => unknown) => f(), http: { json } } as unknown as Context;
+    const ctx = { locale: "en", settings: { matureContent, own }, memo: (_: string, __: number, compute: () => unknown) => compute(), http: { json } } as unknown as Context;
     const ids = async (id: string, selected = {}) => ((await plugin.section({ id: "home" }, id, selected, null, ctx)).component as any).items.map((i: any) => i.id);
-    const found = await ids("updates", { demographic });
-    if (demographic === "all") for (const id of ["trending", "latest"]) expect(await ids(id)).toEqual(found);
-    return [found, gender];
+    const updateIds = await ids("updates", { demographic });
+    if (demographic === "all") for (const id of ["trending", "latest"]) expect(await ids(id)).toEqual(updateIds);
+    return [updateIds, gender];
   };
-  expect(await shown({})).toEqual([["shounen", "shoujo", "seinen", "unstated"], undefined]);
-  expect((await shown({}, true))[0]).toHaveLength(6);
-  expect(await shown({ shoujo: false, josei: false, unstated: false })).toEqual([["shounen", "seinen"], 1]);
-  expect(await shown({ shounen: false, seinen: false, josei: false })).toEqual([["shoujo", "unstated"], 2]);
-  expect(await shown({ shounen: false })).toEqual([["shoujo", "seinen", "unstated"], undefined]);
-  expect(await shown({ shounen: false }, false, "1")).toEqual([["shounen"], 1]);
+  expect(await loadHome({})).toEqual([["shounen", "shoujo", "seinen", "unstated"], undefined]);
+  expect((await loadHome({}, true))[0]).toHaveLength(6);
+  expect(await loadHome({ shoujo: false, josei: false, unstated: false })).toEqual([["shounen", "seinen"], 1]);
+  expect(await loadHome({ shounen: false, seinen: false, josei: false })).toEqual([["shoujo", "unstated"], 2]);
+  expect(await loadHome({ shounen: false })).toEqual([["shoujo", "seinen", "unstated"], undefined]);
+  expect(await loadHome({ shounen: false }, false, "1")).toEqual([["shounen"], 1]);
 });
 
-test("shows what a group released", async () => {
+test("group page merges chapters into releases", async () => {
   const upload = (slug: string, chap: string | null, lang = "en") => ({ chap, vol: chap ? null : "2", hid: `${slug}${chap}`, lang, created_at: "2026-12-24T22:13:28.679Z", md_comics: { slug } });
   const pages = [
     [upload("a", "9 - 10"), upload("a", "8"), upload("a", "7.5"), upload("b", "1"), upload("a", "7", "es"), upload("mature", "1"), upload("gone", "1")],
@@ -140,23 +140,23 @@ test("shows what a group released", async () => {
     return { comics, chapters: pages[query.page - 1], total: 8, limit: 6, group: { title: "G", chapter_count: 8, follow_count: 1200 } };
   };
   const list = async (selected: Record<string, string>, matureContent = false) => {
-    const ctx = { locale: "en", settings: { matureContent, own: {} }, memo: (_: string, __: number, f: () => unknown) => f(), http: { json } } as unknown as Context;
+    const ctx = { locale: "en", settings: { matureContent, own: {} }, memo: (_: string, __: number, compute: () => unknown) => compute(), http: { json } } as unknown as Context;
     const ref = { id: "group", params: { slug: "g" } };
-    const first = await plugin.section(ref, "groupReleases", selected, null, ctx) as any;
+    const firstPage = await plugin.section(ref, "groupReleases", selected, null, ctx) as any;
     const numbers = (await plugin.section(ref, "groupNumbers", {}, null, ctx) as any).component.items.map((i: any) => i.value);
     expect(numbers).toEqual(["4", "8", "1.2k"]);
-    expect(first.cursor).toBeNull();
-    return first.component.items.map((i: any) => [i.id, i.chapter, i.subtitle, i.mature]);
+    expect(firstPage.cursor).toBeNull();
+    return firstPage.component.items.map((i: any) => [i.id, i.chapter, i.subtitle, i.mature]);
   };
-  const [a, b, spanish, second] = [["id-a", "Ch. 7.5–10", "Manhwa", false], ["id-b", "Ch. 1", "Manga", false], ["id-a", "Ch. 7", "Manhwa · Spanish", false], ["id-b", "Vol. 2", "Manga", false]];
-  expect(await list({})).toEqual([a, b, spanish, second]);
-  expect(await list({}, true)).toEqual([a, b, spanish, ["id-mature", "Ch. 1", "Manhwa", true], second]);
-  expect(await list({ origin: "Manga" })).toEqual([b, second]);
+  const [releaseA, releaseB, spanishRelease, volumeRelease] = [["id-a", "Ch. 7.5–10", "Manhwa", false], ["id-b", "Ch. 1", "Manga", false], ["id-a", "Ch. 7", "Manhwa · Spanish", false], ["id-b", "Vol. 2", "Manga", false]];
+  expect(await list({})).toEqual([releaseA, releaseB, spanishRelease, volumeRelease]);
+  expect(await list({}, true)).toEqual([releaseA, releaseB, spanishRelease, ["id-mature", "Ch. 1", "Manhwa", true], volumeRelease]);
+  expect(await list({ origin: "Manga" })).toEqual([releaseB, volumeRelease]);
   expect((await list({ show: "series" }, true)).map((i: any) => i[0])).toEqual(["id-a", "id-mature", "id-b"]);
 });
 
-test("shows the lists that people made", async () => {
-  let asked: any;
+test("custom lists can be browsed, searched and sorted", async () => {
+  let recentQuery: any;
   const lists = [["mine", "safe", 2], ["other", "safe", 1], ["hot", "erotica", 3], ["empty", "safe", 0]].map(([slug, content_rating, follows_count]) => ({ slug, title: slug, content_rating, follows_count, follow_count: 1, user_id: "u" }));
   const json = async (url: string, { query }: any = {}) => {
     if (url.includes("/genre")) return [];
@@ -166,26 +166,26 @@ test("shows the lists that people made", async () => {
       { type: 1, md_comics: { hid: "y", title: "Y", content_rating: "erotica" } },
     ] : [];
     if (url.endsWith("/list/list")) return lists;
-    if (url.endsWith("/list/recent")) asked = query;
+    if (url.endsWith("/list/recent")) recentQuery = query;
     if (url.endsWith("/list/recent")) return query.q === "nothing" ? [] : lists;
     return { traits: { username: "Someone" } };
   };
-  const ctx = { locale: "en", settings: { matureContent: false, own: {} }, memo: (_: string, __: number, f: () => unknown) => f(), http: { json } } as unknown as Context;
-  const of = async (id: string, slug = "mine", selected = {}) => (await plugin.section({ id: "list", params: { user: "u", slug } }, id, selected, null, ctx)).component as any;
-  expect((await of("allLists")).items.map((l: any) => [l.title, l.source])).toEqual([["mine", "2 series · 1 follower"], ["other", "1 series · 1 follower"]]);
-  expect(asked).toMatchObject({ sort: "updated_at", page: 1 });
-  const all = async (selected: Record<string, string>) => (await plugin.section({ id: "lists" }, "allLists", selected, null, ctx)).component as any;
-  await all({ q: " cats ", type: "manhwa", genre: "drama", demographic: "2" });
-  expect(asked).toMatchObject({ q: "cats", sort: "best_match", types: "manhwa", genres_in: "drama", demographics: "2" });
-  expect(asked.accept_erotic_content).toBeUndefined();
-  expect((await all({ q: "nothing", sort: "created_at" })).title).toBe("No Lists Found");
-  expect(await of("listAbout")).toMatchObject({ layout: "intro", title: "mine", note: "2 series · 1 follower", by: [{ text: "Someone", action: { page: { id: "listsOf", params: { user: "u" } } } }] });
-  expect((await of("listSeries")).items.map((i: any) => [i.id, i.progress])).toEqual([
+  const ctx = { locale: "en", settings: { matureContent: false, own: {} }, memo: (_: string, __: number, compute: () => unknown) => compute(), http: { json } } as unknown as Context;
+  const loadSection = async (id: string, slug = "mine", selected = {}) => (await plugin.section({ id: "list", params: { user: "u", slug } }, id, selected, null, ctx)).component as any;
+  expect((await loadSection("allLists")).items.map((l: any) => [l.title, l.source])).toEqual([["mine", "2 series · 1 follower"], ["other", "1 series · 1 follower"]]);
+  expect(recentQuery).toMatchObject({ sort: "updated_at", page: 1 });
+  const loadAllLists = async (selected: Record<string, string>) => (await plugin.section({ id: "lists" }, "allLists", selected, null, ctx)).component as any;
+  await loadAllLists({ q: " cats ", type: "manhwa", genre: "drama", demographic: "2" });
+  expect(recentQuery).toMatchObject({ q: "cats", sort: "best_match", types: "manhwa", genres_in: "drama", demographics: "2" });
+  expect(recentQuery.accept_erotic_content).toBeUndefined();
+  expect((await loadAllLists({ q: "nothing", sort: "created_at" })).title).toBe("No Lists Found");
+  expect(await loadSection("listAbout")).toMatchObject({ layout: "intro", title: "mine", note: "2 series · 1 follower", by: [{ text: "Someone", action: { page: { id: "listsOf", params: { user: "u" } } } }] });
+  expect((await loadSection("listSeries")).items.map((i: any) => [i.id, i.progress])).toEqual([
     ["x", { status: "reading", chapter: "12", total: "40", score: "8", updatedAt: "2026-05-01" }],
     ["z", { status: "planned", chapter: undefined, total: "5", score: undefined, updatedAt: "2026-04-01" }],
   ]);
-  expect((await of("listSeries", "mine", { status: "5" })).items.map((i: any) => i.id)).toEqual(["z"]);
-  expect((await of("listSeries", "mine", { sort: "read" })).items.map((i: any) => i.id)).toEqual(["z", "x"]);
-  expect((await of("listSeries", "hot")).button.action.url).toBe("https://comick.dev/user/u/list/hot");
-  expect((await of("listsOf")).items.map((l: any) => l.title)).toEqual(["mine", "other"]);
+  expect((await loadSection("listSeries", "mine", { status: "5" })).items.map((i: any) => i.id)).toEqual(["z"]);
+  expect((await loadSection("listSeries", "mine", { sort: "read" })).items.map((i: any) => i.id)).toEqual(["z", "x"]);
+  expect((await loadSection("listSeries", "hot")).button.action.url).toBe("https://comick.dev/user/u/list/hot");
+  expect((await loadSection("listsOf")).items.map((l: any) => l.title)).toEqual(["mine", "other"]);
 });

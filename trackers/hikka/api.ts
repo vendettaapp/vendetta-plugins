@@ -1,34 +1,36 @@
 import type * as V from "../../sdk/vendetta";
 import { HOUR } from "../../shared/time";
-import type { Text } from "./texts";
+import type { TextKey } from "./texts";
 
-// Written from https://api.hikka.io/docs, December 2026.
+// API documentation: https://api.hikka.io/docs (as of December 2026).
 export const API = "https://api.hikka.io";
 export const SITE = "https://hikka.io";
 
-/** Its manga catalogue has a few novels in it, so requests always name the types. */
-export const TYPES: Text[] = ["manga", "manhwa", "manhua", "one_shot", "doujin"];
-export const STATUSES: Text[] = ["ongoing", "finished", "paused", "discontinued", "announced"];
-export const PUBLICATION: Record<string, V.Publication> = { ongoing: "releasing", finished: "completed", paused: "hiatus", discontinued: "cancelled", announced: "upcoming" };
-export const MATURE = ["hentai", "erotica"];
+/** The types to request. The manga catalogue contains a few novels, so every request names the types. */
+export const TYPES: TextKey[] = ["manga", "manhwa", "manhua", "one_shot", "doujin"];
+export const STATUSES: TextKey[] = ["ongoing", "finished", "paused", "discontinued", "announced"];
+export const PUBLICATION: Record<string, V.Publication> = {
+  ongoing: "releasing", finished: "completed", paused: "hiatus", discontinued: "cancelled", announced: "upcoming",
+};
+export const MATURE_GENRES = ["hentai", "erotica"];
 
-export const get = (path: string, seconds: number, ctx: V.Context): Promise<any> => ctx.http.json(`${API}${path}`, { cacheSeconds: seconds });
-export const post = (path: string, body: unknown, ctx: V.Context): Promise<any> =>
+export const fetchJson = (path: string, cacheSeconds: number, ctx: V.Context): Promise<any> => ctx.http.json(`${API}${path}`, { cacheSeconds });
+export const postJson = (path: string, body: unknown, ctx: V.Context): Promise<any> =>
   ctx.http.json(`${API}${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-/** Its lists only take POST, which the app doesn't keep by itself. Answers have all languages, so these keys need no setting. */
-export const remembered = (path: string, body: unknown, seconds: number, ctx: V.Context): Promise<any> =>
-  ctx.memo(`${path} ${JSON.stringify(body)}`, seconds, () => post(path, body, ctx));
+/** Sends a POST request and caches the response. The app only caches GET requests. Responses contain all languages, so the cache key doesn't. */
+export const postCached = (path: string, body: unknown, cacheSeconds: number, ctx: V.Context): Promise<any> =>
+  ctx.memo(`${path} ${JSON.stringify(body)}`, cacheSeconds, () => postJson(path, body, ctx));
 
-export const mature = (ctx: V.Context) => ctx.settings.matureContent;
-const slugs = (m: any): string[] => (m.genres ?? []).map((g: any) => g.slug);
-/** Its own `nsfw` also counts what is only suggestive. */
-export const isMature = (m: any) => slugs(m).some((g) => MATURE.includes(g));
-export const allowed = (ctx: V.Context) => (m: any) => m?.data_type === "manga" && TYPES.includes(m.media_type) && (mature(ctx) || !isMature(m));
+export const allowsMature = (ctx: V.Context) => ctx.settings.matureContent;
+const genreSlugs = (m: any): string[] => (m.genres ?? []).map((g: any) => g.slug);
+/** Whether a series is for adults. Hikka's own `nsfw` flag also covers suggestive series. */
+export const isMature = (m: any) => genreSlugs(m).some((g) => MATURE_GENRES.includes(g));
+export const isAllowed = (ctx: V.Context) => (m: any) => m?.data_type === "manga" && TYPES.includes(m.media_type) && (allowsMature(ctx) || !isMature(m));
 
-export const HIDDEN = MATURE.map((g) => `-${g}`);
-export const find = (body: Record<string, unknown>, page: number, size: number, ctx: V.Context, seconds = HOUR) =>
-  // Without any genre, Hikka would leave out everything suggestive too.
-  remembered(`/manga?page=${page}&size=${size}`, { media_type: TYPES, genres: HIDDEN, ...body }, seconds, ctx);
-export const next = ({ pagination }: any): string | null => (pagination.page < pagination.pages ? String(pagination.page + 1) : null);
+export const EXCLUDED_MATURE_GENRES = MATURE_GENRES.map((g) => `-${g}`);
+export const searchSeries = (body: Record<string, unknown>, page: number, pageSize: number, ctx: V.Context, cacheSeconds = HOUR) =>
+  // Without a genre filter, Hikka would leave out suggestive series too.
+  postCached(`/manga?page=${page}&size=${pageSize}`, { media_type: TYPES, genres: EXCLUDED_MATURE_GENRES, ...body }, cacheSeconds, ctx);
+export const nextPage = ({ pagination }: any): string | null => (pagination.page < pagination.pages ? String(pagination.page + 1) : null);
 
-export const info = (slug: string, ctx: V.Context) => get(`/manga/${encodeURIComponent(slug)}`, HOUR, ctx);
+export const fetchSeries = (slug: string, ctx: V.Context) => fetchJson(`/manga/${encodeURIComponent(slug)}`, HOUR, ctx);

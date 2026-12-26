@@ -1,7 +1,7 @@
-import { words } from "../../shared/words";
+import { createTranslator } from "../../shared/translations";
 
-/** Everything the plugin writes itself: as on the site, and in English. */
-export const say = words({
+/** All texts of the plugin in Russian and English. */
+export const translator = createTranslator({
   title: ["Шикимори", "Shikimori"],
   untitled: ["Без названия", "Untitled"],
   // Lists
@@ -22,9 +22,9 @@ export const say = words({
   news: ["Новости", "News"],
   noNews: ["Сейчас нет новостей", "No news right now"],
   years1: ["Этот год", "This year"],
-  years2: ["Два года", "Two years"],
-  years5: ["Пять лет", "Five years"],
-  // Vocabularies
+  years2: ["Два года", "2 years"],
+  years5: ["Пять лет", "5 years"],
+  // Types, statuses and other fixed terms
   allTypes: ["Все типы", "All types"],
   kind_manga: ["Манга", "Manga"],
   kind_manhwa: ["Манхва", "Manhwa"],
@@ -42,7 +42,7 @@ export const say = words({
   list_completed: ["Прочитано", "Completed"],
   list_on_hold: ["Отложено", "On hold"],
   list_dropped: ["Брошено", "Dropped"],
-  // What the site calls its scores
+  // The site's names for scores
   score_10: ["Эпик вин!", "Masterpiece"],
   score_9: ["Великолепно", "Great"],
   score_8: ["Отлично", "Very good"],
@@ -67,25 +67,20 @@ export const say = words({
   rel_summary: ["Обобщение", "Summary"],
   adult: ["18+", "18+"],
   // Series page
-  share: ["Поделиться", "Share"],
   about: ["Обзор", "Overview"],
   similar: ["Похожее", "Similar"],
   appearsIn: ["Появляется в", "Appears In"],
   openPage: ["Открыть на Шикимори", "Open on Shikimori"],
-  information: ["Информация", "Information"],
   themes: ["Темы", "Themes"],
   links: ["Ссылки", "Links"],
-  lists: ["В списках у людей", "In People's Lists"],
+  lists: ["В списках у людей", "In Lists"],
   related: ["Связанное", "Related"],
   franchise: ["Франшиза", "Franchise"],
   noSimilar: ["Ничего похожего нет", "Nothing similar"],
-  ratings: ["оценок", "Ratings"],
   scores: ["Оценки", "Scores"],
   byRelation: ["По связи", "By relation"],
   byYear: ["По году", "By year"],
-  readers: ["В списках", "Readers"],
-  chapters: ["Главы", "Chapters"],
-  scoreNote: ["Общая оценка берётся с MyAnimeList. Средняя и число голосов: Шикимори.", "The main score is MyAnimeList's. The average and the votes are Shikimori's."],
+  scoreNote: ["Общая оценка берётся с MyAnimeList. Средняя и число голосов: Шикимори.", "The main score is from MyAnimeList. The average and the votes are from Shikimori."],
   authors: ["Авторы", "Authors"],
   author: ["Автор", "Author"],
   artist: ["Художник", "Artist"],
@@ -94,17 +89,13 @@ export const say = words({
   characters: ["Главные герои", "Main characters"],
   publisher: ["Издатель", "Publisher"],
   licensor: ["Лицензировано", "Licensed by"],
-  published: ["Выпуск", "Published"],
-  length: ["Объём", "Length"],
-  volumesShort: ["Том", "Vol."],
-  chaptersShort: ["Глава", "Ch."],
   someone: ["Кто-то", "Someone"],
   names_russian: ["Русский", "Russian"],
   names_romaji: ["Латиницей", "Romanised"],
   names_english: ["Английский", "English"],
   names_original: ["Оригинал", "Original"],
   names_other: ["Другие названия", "Other Names"],
-  // Kinds of links
+  // Link groups
   "link_Raws": ["Оригинал", "Raws"],
   "link_English": ["На английском", "English"],
   "link_Other Languages": ["На русском", "Russian"],
@@ -129,4 +120,4 @@ export const say = words({
   minScore: ["Оценка от", "Minimum score"],
   unknown: ["Неизвестно", "Unknown"],
 });
-export type Word = Parameters<ReturnType<typeof say>>[0];
+export type TextKey = Parameters<ReturnType<typeof translator>>[0];

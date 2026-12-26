@@ -1,55 +1,61 @@
 import type * as V from "../../sdk/vendetta";
 import { API } from "../../shared/comick";
-import { unlessMissing } from "../../shared/missing";
+import { nullIfNotFound } from "../../shared/errors";
 import { DAY } from "../../shared/time";
 
 export const DEMOGRAPHICS = ["", "Shounen", "Shoujo", "Seinen", "Josei"];
 export const STATUSES = ["", "Ongoing", "Completed", "Cancelled", "Hiatus"];
 export const PUBLICATION: (V.Publication | undefined)[] = [undefined, "releasing", "completed", "cancelled", "hiatus"];
-export const TRANSLATIONS: Record<string, string> = { ongoing: "Ongoing", completed: "Completed", dropped: "Dropped", inactive: "Inactive" };
-export const ORIGINS: Record<string, string> = { jp: "Manga", kr: "Manhwa", cn: "Manhua", hk: "Manhua", tw: "Manhua" };
+export const TRANSLATION_STATUSES: Record<string, string> = { ongoing: "Ongoing", completed: "Completed", dropped: "Dropped", inactive: "Inactive" };
+export const TYPE_NAMES: Record<string, string> = { jp: "Manga", kr: "Manhwa", cn: "Manhua", hk: "Manhua", tw: "Manhua" };
 
-export const mature = (ctx: V.Context) => ctx.settings.matureContent;
-export const ratings = (ctx: V.Context) => (mature(ctx) ? undefined : ["safe", "suggestive"]);
+export const allowsMature = (ctx: V.Context) => ctx.settings.matureContent;
+export const contentRatings = (ctx: V.Context) => (allowsMature(ctx) ? undefined : ["safe", "suggestive"]);
 
-/** What is ticked under Preferences on the site, as its own requests have it. Comick can't tell an app what someone chose there. */
+/** The types of the site's preferences. The API doesn't expose the user's preferences, so the plugin has its own settings. */
 const TYPES = ["manga", "manhwa", "manhua", "others"];
-export const types = (ctx: V.Context): string[] | undefined => {
-  const wanted = TYPES.filter((t) => ctx.settings.own[t] !== false);
-  // All of them and none of them both mean that it doesn't matter.
-  return wanted.length === TYPES.length || !wanted.length ? undefined : wanted;
+export const preferredTypes = (ctx: V.Context): string[] | undefined => {
+  const types = TYPES.filter((t) => ctx.settings.own[t] !== false);
+  // Selecting all or none of the types both mean no filter.
+  return types.length === TYPES.length || !types.length ? undefined : types;
 };
-/** The numbers in `DEMOGRAPHICS`. Series that don't say it have 0 or nothing. */
-export const audiences = (ctx: V.Context): number[] | undefined => {
-  const wanted = ["unstated", "shounen", "shoujo", "seinen", "josei"].flatMap((id, number) => (ctx.settings.own[id] !== false ? [number] : []));
-  return wanted.length === 5 || !wanted.length ? undefined : wanted;
+/** The preferred demographics as the numbers in `DEMOGRAPHICS`. Series without a demographic have 0 or null. */
+export const preferredDemographics = (ctx: V.Context): number[] | undefined => {
+  const demographics = ["unstated", "shounen", "shoujo", "seinen", "josei"].flatMap((id, number) => (ctx.settings.own[id] !== false ? [number] : []));
+  return demographics.length === 5 || !demographics.length ? undefined : demographics;
 };
-/** Comick itself only knows two halves, each with the series that don't say it. Asking for one brings more of what fits. */
-export const gender = (wanted?: number[]) => {
-  if (!wanted?.some((n) => n)) return undefined;
-  return wanted.every((n) => !n || n % 2) ? 1 : wanted.every((n) => n % 2 === 0) ? 2 : undefined;
+/** The API only filters by two halves, each including series without a demographic. Requesting one half returns more matching series per page. */
+export const genderFilter = (demographics?: number[]) => {
+  if (!demographics?.some((n) => n)) return undefined;
+  return demographics.every((n) => !n || n % 2) ? 1 : demographics.every((n) => n % 2 === 0) ? 2 : undefined;
 };
-export const preferences = (ctx: V.Context) => ({ gender: gender(audiences(ctx)), comic_types: types(ctx), accept_mature_content: mature(ctx) || undefined });
-
-/** Lists have the numbers of genres in `genres`, and the page of a series has these, without numbers. */
-export const pageGenres = (comic: any): any[] => (comic.md_comic_md_genres ?? []).map((g: any) => g.md_genres).filter(Boolean);
-
-/** Everything about a series. It is known by its id and by its slug. */
-export const comic = (id: string, ctx: V.Context, cacheSeconds = 300, canWait = false) =>
-  ctx.http.json(`${API}/v1.0/comic/${encodeURIComponent(id)}/`, { query: { title_locale: ctx.locale.slice(0, 2) }, cacheSeconds, canWait });
-/** For lists that say too little about their series. Null for one that is gone. */
-export const comicPage = (slug: string, ctx: V.Context) => ctx.memo(`page:${slug}`, DAY, async () => {
-  const c = (await unlessMissing(comic(slug, ctx, DAY, true)))?.comic;
-  return c ? { hid: c.hid, slug: c.slug, title: c.title, country: c.country, demographic: c.demographic, content_rating: c.content_rating, md_titles: c.md_titles, md_covers: c.md_covers?.slice(0, 1), md_comic_md_genres: pageGenres(c).map(({ name, slug }) => ({ md_genres: { name, slug } })) } : null;
+export const preferenceQuery = (ctx: V.Context) => ({
+  gender: genderFilter(preferredDemographics(ctx)), comic_types: preferredTypes(ctx), accept_mature_content: allowsMature(ctx) || undefined,
 });
 
-/** Adult, Mature, Hentai, Erotica and Smut. Comick rates many series "suggestive" or even "safe" that have one of these. */
-const MATURE_IDS = [2, 3, 36, 46, 270];
+/** The genres on the page of a series. Lists contain genre ids in `genres` instead. */
+export const genresOfComic = (comic: any): any[] => (comic.md_comic_md_genres ?? []).map((g: any) => g.md_genres).filter(Boolean);
+
+/** Fetches all data of a series by its id or its slug. */
+export const fetchComic = (id: string, ctx: V.Context, cacheSeconds = 300, canWait = false) =>
+  ctx.http.json(`${API}/v1.0/comic/${encodeURIComponent(id)}/`, { query: { title_locale: ctx.locale.slice(0, 2) }, cacheSeconds, canWait });
+/** Fetches the data that lists are missing. Returns null if the series was deleted. */
+export const fetchComicSummary = (slug: string, ctx: V.Context) => ctx.memo(`page:${slug}`, DAY, async () => {
+  const comic = (await nullIfNotFound(fetchComic(slug, ctx, DAY, true)))?.comic;
+  return comic ? {
+    hid: comic.hid, slug: comic.slug, title: comic.title, country: comic.country, demographic: comic.demographic,
+    content_rating: comic.content_rating, md_titles: comic.md_titles, md_covers: comic.md_covers?.slice(0, 1),
+    md_comic_md_genres: genresOfComic(comic).map(({ name, slug }) => ({ md_genres: { name, slug } })),
+  } : null;
+});
+
+/** Adult, Mature, Hentai, Erotica and Smut. Comick rates many series with these genres as "suggestive" or even "safe". */
+const MATURE_GENRE_IDS = [2, 3, 36, 46, 270];
 export const MATURE_GENRES = ["adult", "erotica", "hentai", "mature", "smut"];
 export const isMature = (comic: any): boolean =>
   ["erotica", "pornographic"].includes(comic.content_rating) ||
-  (comic.genres ?? []).some((id: number) => MATURE_IDS.includes(id)) || pageGenres(comic).some((g) => MATURE_GENRES.includes(g.slug));
-export const allowed = (ctx: V.Context) => (record: any) => mature(ctx) || !isMature(record.md_comics ?? record);
-/** For the lists on Home and Updates, which follow the settings. */
-export const suits = (ctx: V.Context, wanted = audiences(ctx)) => (record: any) =>
-  allowed(ctx)(record) && (!wanted || wanted.includes((record.md_comics ?? record).demographic ?? 0));
+  (comic.genres ?? []).some((id: number) => MATURE_GENRE_IDS.includes(id)) || genresOfComic(comic).some((g) => MATURE_GENRES.includes(g.slug));
+export const isAllowed = (ctx: V.Context) => (record: any) => allowsMature(ctx) || !isMature(record.md_comics ?? record);
+/** Whether a series matches the preferences in the settings, for the lists on Home and Updates. */
+export const fitsPreferences = (ctx: V.Context, demographics = preferredDemographics(ctx)) => (record: any) =>
+  isAllowed(ctx)(record) && (!demographics || demographics.includes((record.md_comics ?? record).demographic ?? 0));

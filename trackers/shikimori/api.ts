@@ -1,39 +1,41 @@
 import type * as V from "../../sdk/vendetta";
-import { args as written, name as word, send } from "../../shared/graphql";
+import { formatArguments, enumValue, sendQuery } from "../../shared/graphql";
 import { DAY } from "../../shared/time";
 
-// Written from https://shikimori.io/api/doc and the GraphQL schema behind it, December 2026.
-// The site has moved from shikimori.one, which leads here now but not for POST.
+// API documentation: https://shikimori.io/api/doc and the GraphQL schema (as of December 2026).
+// The old domain shikimori.one redirects here, but not for POST requests.
 export const SITE = "https://shikimori.io";
 
-export const KINDS = ["manga", "manhwa", "manhua", "one_shot", "doujin"] as const;
+export const TYPES = ["manga", "manhwa", "manhua", "one_shot", "doujin"] as const;
 export const STATUSES = ["ongoing", "released", "anons", "paused", "discontinued"] as const;
-export const PUBLICATION: Record<string, V.Publication> = { anons: "upcoming", ongoing: "releasing", released: "completed", paused: "hiatus", discontinued: "cancelled" };
-/** Novels are in the same lists. */
+export const PUBLICATION: Record<string, V.Publication> = {
+  anons: "upcoming", ongoing: "releasing", released: "completed", paused: "hiatus", discontinued: "cancelled",
+};
+/** Excludes novels, which are in the same catalogue. */
 export const NO_NOVELS = "!novel,!light_novel";
 
-export const load = (query: string, ctx: V.Context): Promise<any> => send("Shikimori", `${SITE}/api/graphql`, query, undefined, ctx);
-/** The site only takes POST for these, which the app doesn't keep by itself. */
-export const ask = (query: string, seconds: number, ctx: V.Context): Promise<any> => ctx.memo(query, seconds, () => load(query, ctx));
-/** As the reader. The app adds their login to this address only, so everything else stays anonymous. */
-export const askSigned = (query: string, ctx: V.Context) => send("Shikimori", `${SITE}/api/graphql?viewer`, query, undefined, ctx);
-/** For what GraphQL doesn't have. */
-export const rest = (path: string, query: Record<string, string | number>, seconds: number, ctx: V.Context): Promise<any> =>
-  ctx.http.json(`${SITE}/api/${path}`, { query, cacheSeconds: seconds });
+export const runQuery = (query: string, ctx: V.Context): Promise<any> => sendQuery("Shikimori", `${SITE}/api/graphql`, query, undefined, ctx);
+/** Runs a query and caches the result. The app only caches GET requests, and the API only accepts POST. */
+export const runCachedQuery = (query: string, cacheSeconds: number, ctx: V.Context): Promise<any> => ctx.memo(query, cacheSeconds, () => runQuery(query, ctx));
+/** Runs a query with the user's login. The app adds the login to this address only, so all other queries stay anonymous. */
+export const runQueryAsUser = (query: string, ctx: V.Context) => sendQuery("Shikimori", `${SITE}/api/graphql?viewer`, query, undefined, ctx);
+/** Fetches from the REST API what GraphQL doesn't offer. */
+export const fetchRest = (path: string, query: Record<string, string | number>, cacheSeconds: number, ctx: V.Context): Promise<any> =>
+  ctx.http.json(`${SITE}/api/${path}`, { query, cacheSeconds });
 
-export const mature = (ctx: V.Context) => ctx.settings.matureContent;
-export const isComic = (m: any) => KINDS.includes(m?.kind);
-export const allowed = (ctx: V.Context) => (m: any) => isComic(m) && (mature(ctx) || !m.isCensored);
+export const allowsMature = (ctx: V.Context) => ctx.settings.matureContent;
+export const isComic = (m: any) => TYPES.includes(m?.kind);
+export const isAllowed = (ctx: V.Context) => (m: any) => isComic(m) && (allowsMature(ctx) || !m.isCensored);
 
-export const ITEM = "id name russian english japanese synonyms kind status score isCensored chapters airedOn{year} poster{main2xUrl} genres{name russian kind}";
+export const ITEM_FIELDS = "id name russian english japanese synonyms kind status score isCensored chapters airedOn{year} poster{main2xUrl} genres{name russian kind}";
 
-/** Only the order is a name to GraphQL. The rest are texts and numbers. */
-export const mangas = (args: Record<string, string | number | undefined>, ctx: V.Context, fields = ITEM): string =>
-  `mangas(${written({ kind: NO_NOVELS, ...args, order: word(args.order as string | undefined), censored: !mature(ctx) })}){${fields}}`;
+/** The `mangas` field of a query. Only `order` is an enum value, the other arguments are strings and numbers. */
+export const mangasQuery = (args: Record<string, string | number | undefined>, ctx: V.Context, fields = ITEM_FIELDS): string =>
+  `mangas(${formatArguments({ kind: NO_NOVELS, ...args, order: enumValue(args.order as string | undefined), censored: !allowsMature(ctx) })}){${fields}}`;
 
-/** In the order of the ids, at most 50. */
-export async function byIds(ids: string[], ctx: V.Context): Promise<any[]> {
+/** Fetches up to 50 series in the order of the given ids. */
+export async function fetchSeriesByIds(ids: string[], ctx: V.Context): Promise<any[]> {
   if (!ids.length) return [];
-  const found: any[] = (await ask(`{${mangas({ ids: ids.join(","), limit: 50 }, ctx)}}`, DAY, ctx)).mangas;
-  return ids.map((id) => found.find((m) => m.id === id)).filter(allowed(ctx));
+  const response: any[] = (await runCachedQuery(`{${mangasQuery({ ids: ids.join(","), limit: 50 }, ctx)}}`, DAY, ctx)).mangas;
+  return ids.map((id) => response.find((m) => m.id === id)).filter(isAllowed(ctx));
 }

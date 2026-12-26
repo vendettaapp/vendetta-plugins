@@ -1,32 +1,37 @@
 import type * as V from "../../sdk/vendetta";
-import { chosen, option } from "../../shared/filters";
-import { DETAILS, STATUSES, TYPES, find, ranking } from "./api";
-import { detailedItem } from "./mapping";
+import { readFilters, option } from "../../shared/filters";
+import { DETAIL_FIELDS, STATUS_NAMES, TYPE_NAMES, searchSeries, fetchRanking } from "./api";
+import { toDetailedItem } from "./mapping";
 
-const PER_PAGE = 50;
-/** What the site has a ranking of its own for. */
+const PAGE_SIZE = 50;
+/** The types that have their own ranking on the site. */
 export const RANKINGS: Record<string, string> = { manga: "manga", manhwa: "manhwa", manhua: "manhua", one_shot: "oneshots", doujinshi: "doujin" };
 
 export function filters(): V.Filter[] {
   return [
-    { type: "note", text: "MyAnimeList only searches by name. The rest is picked from what it finds." },
-    { type: "select", id: "sort", title: "Without a name", options: [option("", "Most popular"), option("rated", "Highest rated"), option("favorite", "Most favorited")] },
-    { type: "select", id: "type", title: "Type", options: [option("", "Any"), ...Object.entries(TYPES).map(([id, title]) => option(id, title))] },
-    { type: "select", id: "status", title: "Status", options: [option("", "Any"), ...Object.entries(STATUSES).map(([id, title]) => option(id, title))] },
+    { type: "note", text: "MyAnimeList can only search by title. The other filters are applied to its results." },
+    {
+      type: "select", id: "sort", title: "Sort by (without search text)",
+      options: [option("", "Most popular"), option("rated", "Highest rated"), option("favorite", "Most favorited")],
+    },
+    { type: "select", id: "type", title: "Type", options: [option("", "Any"), ...Object.entries(TYPE_NAMES).map(([id, title]) => option(id, title))] },
+    { type: "select", id: "status", title: "Status", options: [option("", "Any"), ...Object.entries(STATUS_NAMES).map(([id, title]) => option(id, title))] },
   ];
 }
 
 export async function query(text: string, values: Record<string, V.FilterValue>, cursor: string | null, ctx: V.Context): Promise<V.SearchResults> {
-  const f = chosen(values);
-  const [type, status, sort] = [f.choice("type"), f.choice("status"), f.choice("sort")];
-  const list = sort === "rated" ? (type && RANKINGS[type]) || "all" : sort ?? "bypopularity";
-  const fits = (m: any) => (!type || m.media_type === type) && (!status || m.status === status);
-  // A page of it can have nothing that fits. A few more are looked through before giving up for now.
+  const chosen = readFilters(values);
+  const [type, status, sort] = [chosen.select("type"), chosen.select("status"), chosen.select("sort")];
+  const ranking = sort === "rated" ? (type && RANKINGS[type]) || "all" : sort ?? "bypopularity";
+  const matches = (m: any) => (!type || m.media_type === type) && (!status || m.status === status);
+  // Filters are applied here, so up to four pages are fetched until something matches.
   let offset = Number(cursor ?? 0);
   for (let tries = 1; ; tries++) {
-    const { items, more } = text.trim() ? await find(text, offset, PER_PAGE, ctx) : await ranking(list, offset, PER_PAGE, ctx, DETAILS);
-    offset += PER_PAGE;
-    const fitting = items.filter(fits);
-    if (fitting.length || !more || tries === 4) return { items: fitting.map(detailedItem), cursor: more ? String(offset) : null };
+    const { items, hasMore: more } = text.trim()
+      ? await searchSeries(text, offset, PAGE_SIZE, ctx)
+      : await fetchRanking(ranking, offset, PAGE_SIZE, ctx, DETAIL_FIELDS);
+    offset += PAGE_SIZE;
+    const matching = items.filter(matches);
+    if (matching.length || !more || tries === 4) return { items: matching.map(toDetailedItem), cursor: more ? String(offset) : null };
   }
 }
