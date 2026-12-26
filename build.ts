@@ -1,87 +1,94 @@
-// Bundles every folder of trackers/ and comments/ into a repository: an index.json and one .vtracker per plugin.
+// Bundles every folder of trackers/ and comments/ into a repository, which consists of an index.json and one .vtracker file per plugin.
 //
-//     bun build.ts                 dist/, which ships inside the app
-//     bun build.ts new-key FILE    makes a signing key; keep it secret and safe
-//     bun build.ts FOLDER [NAME]   a folder to put online. Older versions in it are kept, and
-//                                          SIGNING_KEY=FILE signs everything
+//     bun build.ts                 builds dist/, which ships inside the app
+//     bun build.ts new-key FILE    creates a signing key, which must stay secret
+//     bun build.ts FOLDER [NAME]   builds a repository to publish. Older versions in the folder are kept.
+//                                  SIGNING_KEY=FILE signs all plugins
 import { build } from "bun";
 import { Buffer } from "node:buffer";
 import { createHash, createPrivateKey, createPublicKey, generateKeyPairSync, sign } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import process from "node:process";
-import { check, zip } from "./packing";
+import { validateManifest } from "./manifest";
+import { createZip } from "./zip";
 
 const root = import.meta.dir;
-const [folder, extra] = process.argv.slice(2);
-if (folder === "new-key") {
-  if (!extra) throw new Error("Where should the key go? bun build.ts new-key FILE");
+const [command, argument] = process.argv.slice(2);
+if (command === "new-key") {
+  if (!argument) throw new Error("Usage: bun build.ts new-key FILE");
   const pem = generateKeyPairSync("ed25519").privateKey.export({ type: "pkcs8", format: "pem" });
-  writeFileSync(extra, pem, { mode: 0o600, flag: "wx" });
+  writeFileSync(argument, pem, { mode: 0o600, flag: "wx" });
   process.exit();
 }
-const out = folder ? resolve(folder) : join(root, "dist");
-const before = folder && existsSync(join(out, "index.json")) ? JSON.parse(readFileSync(join(out, "index.json"), "utf8")) : { plugins: [] };
+const publishFolder = command;
+const outputFolder = publishFolder ? resolve(publishFolder) : join(root, "dist");
+const previousIndex = publishFolder && existsSync(join(outputFolder, "index.json"))
+  ? JSON.parse(readFileSync(join(outputFolder, "index.json"), "utf8"))
+  : { plugins: [] };
 
-const key = folder && process.env.SIGNING_KEY ? createPrivateKey(readFileSync(process.env.SIGNING_KEY)) : undefined;
-// The last 32 bytes of the standard encoding are the key itself.
-const publicKey = key && `ed25519:${createPublicKey(key).export({ type: "spki", format: "der" }).subarray(-32).toString("base64")}`;
-// Apps that know the key would refuse everything without a signature.
-if (before.publicKey && !key) throw new Error(`${out} is signed. Run this with SIGNING_KEY=FILE`);
-const signature = (id: string, v: { version: string; sha256: string }) =>
-  key && sign(null, Buffer.from(`vendetta-plugin\n${id}\n${v.version}\n${v.sha256}`), key).toString("base64");
+const signingKey = publishFolder && process.env.SIGNING_KEY ? createPrivateKey(readFileSync(process.env.SIGNING_KEY)) : undefined;
+// The raw key is the last 32 bytes of the DER encoding.
+const publicKey = signingKey && `ed25519:${createPublicKey(signingKey).export({ type: "spki", format: "der" }).subarray(-32).toString("base64")}`;
+// Apps that already know the public key reject plugins without a signature.
+if (previousIndex.publicKey && !signingKey) throw new Error(`${outputFolder} is signed. Set SIGNING_KEY=FILE`);
+const signVersion = (id: string, v: { version: string; sha256: string }) =>
+  signingKey && sign(null, Buffer.from(`vendetta-plugin\n${id}\n${v.version}\n${v.sha256}`), signingKey).toString("base64");
 
-/** Sites that answer nothing at all before the app is registered there. Left out until their manifest has a `clientId`. */
+/** Plugins for sites whose API needs a registered app for every request. They are skipped until their manifest has a `clientId`. */
 const NEEDS_CLIENT_ID = ["net.myanimelist"];
 
 const plugins: any[] = [];
-const made: [file: string, data: Uint8Array][] = [];
-// Both kinds go into one flat repository, where installed apps look for updates by id.
-const folders = ([["trackers", "tracker"], ["comments", "comments"]] as const).flatMap(([group, kind]) => readdirSync(join(root, group)).map((name) => ({ kind, dir: join(root, group, name) })));
-for (const { kind, dir } of folders.sort((a, b) => basename(a.dir).localeCompare(basename(b.dir)))) {
+const outputFiles: [file: string, data: Uint8Array][] = [];
+// Both kinds are in the same index, because the app looks for updates by id.
+const pluginFolders = ([["trackers", "tracker"], ["comments", "comments"]] as const).flatMap(([group, kind]) => readdirSync(join(root, group)).map((name) => ({ kind, dir: join(root, group, name) })));
+for (const { kind, dir } of pluginFolders.sort((a, b) => basename(a.dir).localeCompare(basename(b.dir)))) {
   if (!existsSync(join(dir, "manifest.json"))) continue;
   const manifestText = readFileSync(join(dir, "manifest.json"));
-  const m = JSON.parse(manifestText.toString());
-  const problems = check(m, kind);
-  if (plugins.some((p) => p.id === m.id)) problems.push(`another plugin is called ${m.id} as well`);
+  const manifest = JSON.parse(manifestText.toString());
+  const problems = validateManifest(manifest, kind);
+  if (plugins.some((p) => p.id === manifest.id)) problems.push(`another plugin has the id ${manifest.id} too`);
   if (problems.length) throw new Error(`${join(dir, "manifest.json")}: ${problems.join("; ")}`);
-  if (NEEDS_CLIENT_ID.includes(m.id) && !m.auth.clientId) {
-    console.log(`${m.name} is left out: its clientId is still empty`);
+  if (NEEDS_CLIENT_ID.includes(manifest.id) && !manifest.auth.clientId) {
+    console.log(`Skipping ${manifest.name}, because its clientId is empty`);
     continue;
   }
-  const built = await build({ entrypoints: [join(dir, "plugin.ts")], format: "esm", target: "browser", minify: { syntax: true, whitespace: true } });
-  if (!built.success) throw new AggregateError(built.logs, `${dir} did not build`);
+  const bundle = await build({ entrypoints: [join(dir, "plugin.ts")], format: "esm", target: "browser", minify: { syntax: true, whitespace: true } });
+  if (!bundle.success) throw new AggregateError(bundle.logs, `Building ${dir} failed`);
   const files: [string, Uint8Array][] = [
     ["manifest.json", manifestText],
-    ["plugin.js", Buffer.from(await built.outputs[0]!.arrayBuffer())],
+    ["plugin.js", Buffer.from(await bundle.outputs[0]!.arrayBuffer())],
   ];
   const icon = join(dir, "icon.png");
   if (existsSync(icon)) files.push(["icon.png", readFileSync(icon)]);
-  const data = zip(files);
-  const url = `${m.id}/${m.version}.vtracker`;
+  const data = createZip(files);
+  const url = `${manifest.id}/${manifest.version}.vtracker`;
   const sha256 = createHash("sha256").update(data).digest("hex");
-  const older = (before.plugins.find((p: any) => p.id === m.id)?.versions ?? []) as any[];
-  const published = older.find((v) => v.version === m.version);
-  // Apps that have this version would never get the new file.
-  if (published && published.sha256 !== sha256) throw new Error(`${m.id} ${m.version} is already published; raise its version`);
-  made.push([url, data], ...(existsSync(icon) ? [[`${m.id}/icon.png`, readFileSync(icon)] as [string, Uint8Array]] : []));
+  const olderVersions = (previousIndex.plugins.find((p: any) => p.id === manifest.id)?.versions ?? []) as any[];
+  const published = olderVersions.find((v) => v.version === manifest.version);
+  // Apps that have this version installed wouldn't download the changed file.
+  if (published && published.sha256 !== sha256) throw new Error(`${manifest.id} ${manifest.version} is already published. Raise the version`);
+  outputFiles.push([url, data], ...(existsSync(icon) ? [[`${manifest.id}/icon.png`, readFileSync(icon)] as [string, Uint8Array]] : []));
   plugins.push({
-    id: m.id,
-    name: m.name,
-    description: m.description,
-    kind: m.kind,
-    icon: existsSync(icon) ? `${m.id}/icon.png` : undefined,
-    versions: [{ version: m.version, minAppVersion: m.minAppVersion, url, sha256 }, ...older.filter((v) => v !== published)].map((v) => ({
+    id: manifest.id,
+    name: manifest.name,
+    description: manifest.description,
+    kind: manifest.kind,
+    icon: existsSync(icon) ? `${manifest.id}/icon.png` : undefined,
+    versions: [{ version: manifest.version, minAppVersion: manifest.minAppVersion, url, sha256 }, ...olderVersions.filter((v) => v !== published)].map((v) => ({
       ...v,
-      signature: signature(m.id, v),
+      signature: signVersion(manifest.id, v),
     })),
   });
   console.log(`${url} ${(data.length / 1024).toFixed(1)} KB`);
 }
-// Only once everything is fine, and the index last, so it never speaks of a file that isn't there.
-if (!folder) rmSync(out, { recursive: true, force: true });
-for (const [file, data] of made) {
-  mkdirSync(dirname(join(out, file)), { recursive: true });
-  writeFileSync(join(out, file), data);
+// Files are only written if all plugins were built. The index comes last, so that it never refers to missing files.
+if (!publishFolder) rmSync(outputFolder, { recursive: true, force: true });
+for (const [file, data] of outputFiles) {
+  mkdirSync(dirname(join(outputFolder, file)), { recursive: true });
+  writeFileSync(join(outputFolder, file), data);
 }
-writeFileSync(join(out, "index.json"), JSON.stringify({ formatVersion: 1, name: extra ?? before.name ?? "Vendetta", publicKey, plugins }, null, 2));
+writeFileSync(
+  join(outputFolder, "index.json"),
+  JSON.stringify({ formatVersion: 1, name: argument ?? previousIndex.name ?? "Vendetta", publicKey, plugins }, null, 2),
+);

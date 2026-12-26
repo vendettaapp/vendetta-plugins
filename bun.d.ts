@@ -1,12 +1,12 @@
-// The little of Bun that build.ts and the tests use, so that checking the types needs nothing installed.
-// All of it has to be imported: plugins themselves run without any of this.
+// Types for the parts of Bun and Node that build.ts and the tests use, so that type checking needs no packages.
+// They are only available through imports, because plugins run without them.
 
 interface ImportMeta { dir: string }
 
 declare module "bun:test" {
   interface Matchers { not: Matchers; rejects: Matchers; resolves: Matchers; [matcher: string]: any }
   export const expect: { (value?: unknown): Matchers; [matcher: string]: any };
-  export function test(name: string, run: () => unknown, milliseconds?: number): void;
+  export function test(name: string, run: () => unknown, timeout?: number): void;
 }
 declare module "bun" {
   import type { Buffer } from "node:buffer";
