@@ -276,6 +276,8 @@ export interface SeriesForm extends SeriesInfo {
   /** Facts that nothing else here is for. Rows without a value are left out. */
   details?: MetadataRow[];
   tags?: Chip[];
+  /** Tags that give something of the story away. They only show after a tap. */
+  spoilerTags?: Chip[];
   /** Instead of `tags`. */
   tagGroups?: ChipGroup[];
   /** A few pages, to see what it looks like. Give `full`, and leave out what gives something away. */

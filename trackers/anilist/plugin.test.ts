@@ -145,3 +145,12 @@ test("a character has a page here, and an author's works say what they did", asy
   await plugin.section({ id: "person", params: { id: "3" } }, "person", { sort: "ID){id}" }, null, ctx);
   expect(calls.map((c) => /sort:(.*?),/.exec(c.query)![1])).toEqual(["START_DATE_DESC", "POPULARITY_DESC"]);
 });
+
+test("tags say how well they fit, and those that give something away are apart", async () => {
+  const tag = (name: string, rank: number, more = {}) => ({ name, category: "Theme", rank, isGeneralSpoiler: false, isMediaSpoiler: false, isAdult: false, ...more });
+  const tags = [tag("Travel", 60), tag("Elf", 93), tag("Time Skip", 80, { isMediaSpoiler: true }), tag("Shounen", 90, { category: "Demographic" }), tag("Nudity", 20, { isAdult: true })];
+  const form = await plugin.series("1", site({ Media: { ...media, tags } }).ctx);
+  const names = (chips?: { text: string; count?: string }[]) => chips?.map((c) => [c.text, c.count]);
+  expect(names(form.tags)).toEqual([["Elf", "93%"], ["Travel", "60%"]]);
+  expect(names(form.spoilerTags)).toEqual([["Time Skip", "80%"]]);
+});

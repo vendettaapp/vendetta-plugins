@@ -47,6 +47,12 @@ function links(m: any): V.MetadataRow[] {
   return linkRows(all);
 }
 
+/** Readers vote on how well a tag fits, and which ones give something away. */
+const tags = (ctx: V.Context, m: any, areSpoilers: boolean): V.Chip[] => (m.tags ?? [])
+  .filter((t: any) => t.category !== "Demographic" && (t.isGeneralSpoiler || t.isMediaSpoiler) === areSpoilers && isFine(ctx)(t))
+  .sort((a: any, b: any) => b.rank - a.rank)
+  .map((t: any): V.Chip => ({ text: t.name, count: t.rank ? `${t.rank}%` : undefined, action: include("tags", t.name) }));
+
 export async function series(id: string, ctx: V.Context): Promise<V.SeriesForm> {
   const m = (await remembered(SERIES, { id: Number(id) }, HOUR, ctx)).Media;
   const ok = allowed(ctx);
@@ -100,11 +106,8 @@ export async function series(id: string, ctx: V.Context): Promise<V.SeriesForm> 
     genres: genres(m),
     genreLinks: (m.genres ?? []).filter(isFineGenre(ctx)).map((g: string) => ({ text: g, action: include("genres", g) })),
     details: [{ label: "Source", value: m.source === "OTHER" ? undefined : SOURCES[m.source] }],
-    // Readers vote on how well a tag fits.
-    tags: (m.tags ?? [])
-      .filter((t: any) => t.category !== "Demographic" && !t.isGeneralSpoiler && !t.isMediaSpoiler && isFine(ctx)(t))
-      .sort((a: any, b: any) => b.rank - a.rank)
-      .map((t: any): V.Chip => ({ text: t.name, action: include("tags", t.name) })),
+    tags: tags(ctx, m, false),
+    spoilerTags: tags(ctx, m, true),
     characters: (m.characters?.edges ?? []).map((e: any): V.Person => ({
       name: nameOf(e.node), image: /\/default\.\w+$/.test(e.node.image?.large ?? "") ? undefined : e.node.image?.large ?? undefined,
       detail: ROLES[e.role], action: { type: "openPage", page: { id: "character", title: nameOf(e.node), params: { id: String(e.node.id) } } },
