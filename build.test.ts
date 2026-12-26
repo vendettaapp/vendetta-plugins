@@ -9,6 +9,12 @@ import { check, zip } from "./packing";
 const good = JSON.parse(readFileSync(join(import.meta.dir, "trackers/comick/manifest.json"), "utf8"));
 
 test("what the app would refuse is found while building", () => {
+  const { base, fine, wrong } = JSON.parse(readFileSync(join(import.meta.dir, "sdk/manifests.json"), "utf8"));
+  for (const change of fine) expect([change, check({ ...base, ...change }, "tracker")]).toEqual([change, []]);
+  for (const change of wrong) expect([change, check({ ...base, ...change }, "tracker").length > 0]).toEqual([change, true]);
+});
+
+test("a manifest with mistakes says which", () => {
   expect(check(good, "tracker")).toEqual([]);
   const wrong = (change: object, kind: "tracker" | "comments" = "tracker") => check({ ...good, ...change }, kind).join("; ");
   expect(wrong({}, "comments")).toContain("the folder is for comments");

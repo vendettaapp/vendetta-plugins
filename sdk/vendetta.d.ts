@@ -339,7 +339,10 @@ export interface ReleaseGroup { name: string; page?: PageRef }
  * Each says what is in it. `layout` is how it is laid out, and the style how it looks. Leave out what you don't have: it isn't drawn then.
  * With a `fallback`, a component can be one that older versions of the app don't know.
  */
-export type Component =
+export type Component = {
+  /** What versions of the app draw that don't know this one. */
+  fallback?: Component;
+} & (
   /** Series, in any way there is to list them. `items`, or `groups` with a heading each, such as days. */
   | {
       type: "series"; items?: SeriesItem[]; groups?: SeriesGroup[];
@@ -393,7 +396,8 @@ export type Component =
   | { type: "pictures"; items: Picture[]; layout?: "rail" | "grid" }
   | { type: "buttons"; buttons: ActionButton[] }
   /** The app calls `chapters` for the reader's language, which must be one of `languages`. */
-  | { type: "chapters"; series: string; languages: string[] };
+  | { type: "chapters"; series: string; languages: string[] }
+);
 
 /**
  * Sideways: `rail` for covers, `large` for one card at a time, `full` from edge to edge with a counter, `focus` with the cover in the middle
@@ -600,7 +604,7 @@ export type Color =
 
 // ---- Search ----
 
-export interface SearchResults { items: SeriesItem[]; cursor?: string | null }
+export interface SearchResults { items: SeriesItem[]; cursor?: string | null; /** What to know about these, such as that the site only gives the first hundred. */ note?: string }
 export interface FilterOption { id: string; title: string; group?: string }
 export type Filter =
   | { type: "text"; id: string; title: string }
