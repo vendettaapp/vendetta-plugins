@@ -30,6 +30,19 @@ test("library lists entries", async () => {
   expect(page.entries[0]).toMatchObject({ item: { id: "aB3dE5gH", title: "English Name", country: "KR", titles: { english: "English Name" }, otherTitles: ["Romaji Name", "English Name"], subtitle: "Manhwa", chapter: "51", facets: { Type: "Manhwa", Publication: "Ongoing" } }, tracking: saved });
 });
 
+test("a cover without a name comes from the series", async () => {
+  const urls: string[] = [];
+  const respond = async (url: string) => {
+    urls.push(url);
+    if (url.endsWith("/v1.0/comic/fails/")) throw new Error();
+    if (url.includes("/v1.0/comic/")) return { comic: { md_covers: [{ b2key: "abc.webp" }] } };
+    return { data: [entry, { ...entry, hid: "nameless", cover_url: "https://meo.comick.pictures/-s.jpg" }, { ...entry, hid: "fails", cover_url: null }] };
+  };
+  const page = await plugin.library!.list(null, { locale: "en", http: { json: respond } } as unknown as Context);
+  expect(page.entries.map((e) => e.item.cover)).toEqual(["https://x/y.jpg", "https://meo.comick.pictures/abc-s.jpg", undefined]);
+  expect(urls).toHaveLength(3);
+});
+
 test("a missing entry is null, other errors are thrown", async () => {
   const failWith = (status: number) => mockSite(Object.assign(new Error(), { status })).ctx;
   expect(await plugin.library!.get("x", failWith(404))).toBeNull();

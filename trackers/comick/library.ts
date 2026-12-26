@@ -1,8 +1,9 @@
 import type * as V from "../../sdk/vendetta";
 import { API } from "../../shared/comick";
-import { nullIfNotFound } from "../../shared/errors";
-import { TYPE_NAMES, STATUSES, TRANSLATION_STATUSES } from "./api";
-import { typeLabel, titleFields, displayTitle } from "./mapping";
+import { nullIfNotFound, withFallback } from "../../shared/errors";
+import { DAY } from "../../shared/time";
+import { TYPE_NAMES, STATUSES, TRANSLATION_STATUSES, fetchComic } from "./api";
+import { coverUrl, typeLabel, titleFields, displayTitle } from "./mapping";
 
 const LIBRARY_API = `${API}/integrations/v1`;
 const entryUrl = (id: string) => `${LIBRARY_API}/me/library/${encodeURIComponent(id)}`;
@@ -18,6 +19,13 @@ function toTracking(entry: any): V.Tracking {
   };
 }
 
+/** For some series, the library has no cover or one without a file name, although the series itself has one. */
+async function libraryCover(entry: any, ctx: V.Context): Promise<string | undefined> {
+  if (entry.cover_url && !entry.cover_url.endsWith("/-s.jpg")) return entry.cover_url;
+  const response = await withFallback(fetchComic(entry.hid, ctx, DAY), null);
+  return response?.comic && coverUrl(response.comic);
+}
+
 export async function account(ctx: V.Context): Promise<V.Account> {
   const me = await ctx.http.json(`${LIBRARY_API}/me`);
   return { id: me.id, name: me.username ?? "Comick user", avatar: me.avatar_url ?? undefined };
@@ -27,12 +35,12 @@ export const library: NonNullable<V.Plugin["library"]> = {
   async list(cursor, ctx) {
     const response = await ctx.http.json(`${LIBRARY_API}/me/library`, { query: { media_type: "manga", limit: 100, cursor } });
     return {
-      entries: response.data.map((e: any): V.LibraryEntry => ({
+      entries: await Promise.all(response.data.map(async (e: any): Promise<V.LibraryEntry> => ({
         item: {
           id: e.hid,
           title: displayTitle({ ...e, md_titles: e.titles }),
           otherTitles: [...new Set<string>([e.title, ...(e.titles ?? []).map((t: any) => t.title)].filter(Boolean))],
-          cover: e.cover_url ?? undefined,
+          cover: await libraryCover(e, ctx),
           subtitle: typeLabel(e),
           ...titleFields({ ...e, md_titles: e.titles }),
           chapter: e.last_released_number ?? undefined,
@@ -47,7 +55,7 @@ export const library: NonNullable<V.Plugin["library"]> = {
         updatedAt: e.updated_at,
         readAt: e.progressed_at ?? undefined,
         addedAt: e.followed_at ?? undefined,
-      })),
+      }))),
       cursor: response.next_cursor,
     };
   },
