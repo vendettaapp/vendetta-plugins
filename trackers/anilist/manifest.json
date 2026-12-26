@@ -34,7 +34,7 @@
         "id": "light", "name": "Light", "dark": false,
         "colors": {
           "background": "#edf1f5", "card": "#fafafa", "fill": "#dde6ee", "border": "#dde6ee",
-          "text": "#26343f", "mutedText": "#5c728a", "primary": "#0c65a6", "onPrimary": "#ffffff", "link": "#0c65a6",
+          "text": "#26343f", "mutedText": "#54687e", "primary": "#0c65a6", "onPrimary": "#ffffff", "link": "#0c65a6",
           "destructive": "#d50025", "positive": "#387e1a",
           "rank1": "#d50025", "rank2": "#0c65a6", "rank3": "#387e1a", "star": "#b46a00"
         }
