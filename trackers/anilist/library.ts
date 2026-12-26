@@ -53,7 +53,7 @@ export const library = {
     const [userId, chunk] = cursor ? cursor.split(" ").map(Number) : [Number((await account(ctx)).id), 1];
     const collection = (await runQueryAsUser(
       `query($user:Int,$chunk:Int){MediaListCollection(userId:$user,type:MANGA,forceSingleCompletedList:true,chunk:$chunk,perChunk:500){
-        hasNextChunk lists{entries{${ENTRY_FIELDS} updatedAt createdAt media{${ITEM_FIELDS} synonyms status chapters}}}}}`,
+        hasNextChunk lists{entries{${ENTRY_FIELDS} updatedAt createdAt media{${ITEM_FIELDS} synonyms chapters}}}}}`,
       { user: userId, chunk }, ctx,
     )).MediaListCollection;
     // Entries in custom lists are also in the status lists.

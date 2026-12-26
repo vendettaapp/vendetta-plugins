@@ -37,7 +37,18 @@ export const markAsSpoiler = (text: string): string => {
 };
 /** Matches a spoiler and captures its content. */
 export const SPOILER = /\|\|(.*?)\|\|/gs;
-/** The first characters of a text, for lists. Spoilers are removed first, because a cut-off spoiler would be visible. */
-export const toExcerpt = (text: string, length = 240): string => toPlainText(text.replace(SPOILER, "…")).slice(0, length);
+/** The beginning of a text, for lists. It ends with a sentence if possible, otherwise after a word. Spoilers are removed first, because a
+ *  cut-off spoiler would be visible. */
+export function toExcerpt(text: string, length = 240): string {
+  const plain = toPlainText(text.replace(SPOILER, "…"));
+  if (plain.length <= length) return plain;
+  // One more character shows whether the last word is complete. A period after one or two letters is usually an abbreviation or an initial.
+  const beginning = plain.slice(0, length + 1);
+  const sentences = beginning.match(/^.*(?:[\p{L}\p{N}]{3}[.!?…]+["”’)]*(?= )|[。！？]+[」』）]*)/su)?.[0];
+  if (sentences && sentences.length >= length / 2 && sentences.length <= length) return sentences;
+  // Some languages have no spaces. The text is then cut between any two characters.
+  const end = beginning.lastIndexOf(" ");
+  return `${plain.slice(0, end > length / 3 ? end : length - 1).replace(/[\s,.;:…、。\ud800-\udbff]+$/, "")}…`;
+}
 
 export const unique = <T>(list: readonly (T | null | undefined | "" | false)[]): T[] => [...new Set(list.filter(Boolean) as T[])];

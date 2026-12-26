@@ -1,6 +1,6 @@
 import type * as V from "../../sdk/vendetta";
 import { formatCompact } from "../../shared/numbers";
-import { convertSpoilerQuotes, toPlainText, htmlToMarkdown, unique } from "../../shared/text";
+import { convertSpoilerQuotes, htmlToMarkdown, unique, toExcerpt } from "../../shared/text";
 import { DAY } from "../../shared/time";
 import { DEMOGRAPHICS, PERIODS, postCached, genreNames, fetchJson, isMature } from "./api";
 import { TYPE_LANGUAGES, detectLanguage, readDescription } from "./description";
@@ -44,7 +44,7 @@ export function toDetailedItem(s: any): V.SeriesItem {
   if (readerCount(s)) stats.push({ icon: "person", value: formatCompact(readerCount(s)) });
   return toSeriesItem(s, {
     subtitle: [typeLabel(s), s.year].filter(Boolean).join(" · "),
-    description: s.description ? toPlainText(readDescription(s.description).text).slice(0, 240) : undefined,
+    description: s.description ? toExcerpt(readDescription(s.description).text) : undefined,
     stats,
     tags: sortedGenreNames(s).slice(0, 4),
   });

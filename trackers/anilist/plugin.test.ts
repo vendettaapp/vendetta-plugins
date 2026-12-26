@@ -126,7 +126,7 @@ test("reviews are converted to Markdown with hidden spoilers", () => {
   expect(reviewToMarkdown("___\n#~~~__Time__~~~\n\nimg520(https://x/y.png)\nHe ~!dies!~.<br>&amp; more")).toBe("__Time__\n\nHe ||dies||.\n& more");
   expect(reviewToMarkdown("~!\n# End\nHe dies.\n!~\nGood")).toBe("||End\nHe dies.||\nGood");
   // A spoiler that is cut off would be visible.
-  expect(toExcerpt("He ||dies at the end|| there", 8)).toBe("He … the");
+  expect(toExcerpt("He ||dies at the end|| there", 8)).toBe("He…");
   expect(reviewToMarkdown("~!img(https://x/y.png)!~Good")).toBe("Good");
 });
 

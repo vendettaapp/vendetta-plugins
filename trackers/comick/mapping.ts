@@ -1,8 +1,9 @@
 import type * as V from "../../sdk/vendetta";
 import { API } from "../../shared/comick";
 import { formatCompact } from "../../shared/numbers";
+import { toExcerpt } from "../../shared/text";
 import { DAY } from "../../shared/time";
-import { DEMOGRAPHICS, TYPE_NAMES, STATUSES, isMature, genresOfComic } from "./api";
+import { DEMOGRAPHICS, PUBLICATION, TYPE_NAMES, STATUSES, isMature, genresOfComic } from "./api";
 
 /** The 500 px wide copy that Comick serves for every cover. */
 export const thumbnailUrl = (key: string) => `https://meo.comick.pictures/${key.replace(/\.[^.]+$/, "")}-s.jpg`;
@@ -47,28 +48,30 @@ export function titleFields(comic: any): Pick<V.SeriesItem, "titles" | "country"
     },
   };
 }
+const formatRating = (comic: any): string | undefined => {
+  const rating = comic.bayesian_rating ?? comic.rating;
+  return rating ? Number(rating).toFixed(1) : undefined;
+};
 export function toSeriesItem(comic: any, extra: Partial<V.SeriesItem> = {}): V.SeriesItem {
   return {
     id: comic.hid ?? comic.slug, title: displayTitle(comic), cover: coverUrl(comic), subtitle: typeLabel(comic), genres: genreNamesOf(comic),
-    mature: isMature(comic), ...titleFields(comic), ...extra,
+    kind: TYPE_NAMES[comic.country], status: PUBLICATION[comic.status], score: formatRating(comic), mature: isMature(comic), ...titleFields(comic), ...extra,
   };
 }
 
 export function toDetailedItem(comic: any): V.SeriesItem {
-  const rating = comic.bayesian_rating ?? comic.rating;
+  const rating = formatRating(comic);
   const stats: V.Stat[] = [];
-  if (rating) stats.push({ icon: "star", value: Number(rating).toFixed(1) });
+  if (rating) stats.push({ icon: "star", value: rating });
   if (comic.user_follow_count) stats.push({ icon: "bookmark", value: formatCompact(comic.user_follow_count) });
   if (comic.last_chapter) stats.push({ icon: "book", value: String(comic.last_chapter) });
   return toSeriesItem(comic, {
     subtitle: [typeLabel(comic), comic.year, STATUSES[comic.status]].filter(Boolean).join(" · "),
-    description: comic.desc ? toPlainText(comic.desc).slice(0, 240) : undefined,
+    description: comic.desc ? toExcerpt(comic.desc) : undefined,
     stats,
     tags: genreNamesOf(comic).slice(0, 4),
   });
 }
-
-const toPlainText = (text: string) => text.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[*_~]{2,}/g, "").replace(/\s+/g, " ").trim();
 
 export function toReview(review: any, comic?: any): V.Comment {
   const traits = review.identities?.traits;

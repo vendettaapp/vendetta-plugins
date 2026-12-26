@@ -1,7 +1,7 @@
 import type * as V from "../../sdk/vendetta";
 import { languageName } from "../../shared/links";
 import { formatCompact } from "../../shared/numbers";
-import { toPlainText, unique } from "../../shared/text";
+import { unique, toExcerpt } from "../../shared/text";
 import { DAY, HOUR } from "../../shared/time";
 import { DEMOGRAPHICS, GENRES, type Resource, PAGE_SIZE, PUBLICATION, type Query, STATUSES, TYPES, fetchResources } from "./api";
 
@@ -54,7 +54,7 @@ export function toDetailedItem(m: Resource): V.SeriesItem {
   if (m.chapterCount) stats.push({ icon: "book", value: String(m.chapterCount) });
   return toSeriesItem(m, {
     subtitle: [typeLabel(m), yearOf(m.startDate), STATUSES[m.status]].filter(Boolean).join(" · "),
-    description: m.description ? toPlainText(m.description).slice(0, 240) : undefined,
+    description: m.description ? toExcerpt(m.description) : undefined,
     stats,
     tags: genreNames(m).slice(0, 4),
   });

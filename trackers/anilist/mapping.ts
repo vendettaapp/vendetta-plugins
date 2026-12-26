@@ -2,7 +2,7 @@ import type * as V from "../../sdk/vendetta";
 import { formatCompact } from "../../shared/numbers";
 import { SPOILER, toExcerpt, markAsSpoiler, toPlainText, htmlToMarkdown } from "../../shared/text";
 import { toIsoTime } from "../../shared/time";
-import { TYPE_NAMES, STATUSES } from "./api";
+import { PUBLICATION, TYPE_NAMES, STATUSES } from "./api";
 
 export const coverUrl = (m: any): string | undefined =>
   (/\/default\.\w+$/.test(m.coverImage?.extraLarge ?? "") ? undefined : m.coverImage?.extraLarge ?? undefined);
@@ -19,15 +19,16 @@ export const titleFields = (m: any) => ({
   country: m.countryOfOrigin ?? undefined,
   titles: { english: m.title.english ?? undefined, romanized: m.title.romaji ?? undefined, original: m.title.native ?? undefined },
 });
+const formatAverage = (m: any): string | undefined => (m.averageScore ? `${m.averageScore}%` : undefined);
 export const toSeriesItem = (m: any, extra: Partial<V.SeriesItem> = {}): V.SeriesItem =>
   ({
-    id: String(m.id), title: displayTitle(m), cover: coverUrl(m), subtitle: typeLabel(m) || undefined, genres: genreNames(m), mature: !!m.isAdult,
-    ...titleFields(m), ...extra,
+    id: String(m.id), title: displayTitle(m), cover: coverUrl(m), subtitle: typeLabel(m) || undefined, genres: genreNames(m), kind: typeName(m), status: PUBLICATION[m.status],
+    score: formatAverage(m), mature: !!m.isAdult, ...titleFields(m), ...extra,
   });
 
 export function toDetailedItem(m: any): V.SeriesItem {
   const stats: V.Stat[] = [];
-  if (m.averageScore) stats.push({ icon: "star", value: `${m.averageScore}%` });
+  if (m.averageScore) stats.push({ icon: "star", value: formatAverage(m)! });
   if (m.popularity) stats.push({ icon: "person", value: formatCompact(m.popularity) });
   if (m.chapters) stats.push({ icon: "book", value: String(m.chapters) });
   return toSeriesItem(m, {

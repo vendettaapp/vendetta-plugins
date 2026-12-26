@@ -1,6 +1,6 @@
 import type * as V from "../../sdk/vendetta";
 import { countryOfLanguage } from "../../shared/links";
-import { toPlainText, unique } from "../../shared/text";
+import { unique, toExcerpt } from "../../shared/text";
 import { DEMOGRAPHICS, STATUS_NAMES, TYPE_NAMES, isMature } from "./api";
 
 /** The address of a cover. The available widths are 120, 180, 240, 280, 360, 480, 560, 720 and 960. */
@@ -63,7 +63,7 @@ export function toDetailedItem(s: any, ctx: V.Context): V.SeriesItem {
   if (s.total_chapters) stats.push({ icon: "book", value: String(s.total_chapters) });
   return toSeriesItem(s, ctx, {
     subtitle: [typeLabel(s), yearOf(s.published?.start_date), STATUS_NAMES[s.status]].filter(Boolean).join(" · "),
-    description: s.description ? toPlainText(s.description).slice(0, 240) : undefined,
+    description: s.description ? toExcerpt(s.description) : undefined,
     stats,
     tags: genreNames(s).slice(0, 4),
   });

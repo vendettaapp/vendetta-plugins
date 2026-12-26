@@ -1,7 +1,7 @@
 import type * as V from "../../sdk/vendetta";
 import { openSearchIncluding } from "../../shared/filters";
 import { formatCompact, scoreCounts } from "../../shared/numbers";
-import { toExcerpt, markAsSpoiler, decodeNumericEntities, toPlainText, htmlToMarkdown, unique } from "../../shared/text";
+import { toExcerpt, markAsSpoiler, decodeNumericEntities, htmlToMarkdown, unique } from "../../shared/text";
 import { toIsoTime } from "../../shared/time";
 import { isEnglish } from "../../shared/translations";
 import { PUBLICATION, SITE, STATUSES, isAllowed, isMature } from "./api";
@@ -126,7 +126,7 @@ const findImage = (nodes: any[]): string | undefined => {
 const CATEGORIES: Record<string, TextKey> = { news: "news", reviews: "articleReviews", original: "original", system: "system" };
 export const toArticleLink = (article: any, ctx: V.Context): V.Link => ({
   title: article.title,
-  text: toPlainText(textOfNodes(article.preview)).slice(0, 200) || undefined,
+  text: toExcerpt(textOfNodes(article.preview), 200) || undefined,
   source: [CATEGORIES[article.category] && translate(CATEGORIES[article.category]!, ctx), article.author?.username].filter(Boolean).join(" · "),
   image: findImage(article.preview) ?? article.content?.image ?? undefined,
   createdAt: toIsoTime(article.created),

@@ -5,7 +5,7 @@ import { diffProgress, diffDetails, invertStatuses, toWholeNumber, fullDateOnly 
 import { nullIfNotFound } from "./errors";
 import { scoreCounts, sum } from "./numbers";
 import { toRelationKind } from "./relations";
-import { decodeNumericEntities, htmlToMarkdown } from "./text";
+import { decodeNumericEntities, htmlToMarkdown, toExcerpt } from "./text";
 import { toIsoTime } from "./time";
 
 const saved: Tracking = { status: "reading", chapter: "12.5", volume: "2", score: 8 };
@@ -49,6 +49,19 @@ test("numeric entities are decoded", () => {
   const invalidEntities = "&#0;&#x110000;&#99999999;&#xD800;&constructor;";
   expect(htmlToMarkdown(invalidEntities)).toBe(invalidEntities);
   expect(decodeNumericEntities("&lt;&#60;")).toBe("&lt;<");
+});
+
+test("excerpts end with a sentence or a word", () => {
+  expect(toExcerpt("A short **text**")).toBe("A short text");
+  expect(toExcerpt("The sea is wide. Nobody has crossed it yet.", 25)).toBe("The sea is wide.");
+  expect(toExcerpt("The sea is wide and nobody has crossed it yet.", 25)).toBe("The sea is wide and…");
+  expect(toExcerpt("The sea is wide, and nobody has crossed it yet.", 16)).toBe("The sea is wide…");
+  // The first sentence is too short, and "Dr." isn't the end of one.
+  expect(toExcerpt("Yes. An invention of Dr. Kim changes everything", 30)).toBe("Yes. An invention of Dr. Kim…");
+  expect(toExcerpt("Everybody loves the invention of Dr. Kim", 38)).toBe("Everybody loves the invention of Dr…");
+  expect(toExcerpt("海は広い。誰も渡ったことがない。", 8)).toBe("海は広い。");
+  expect(toExcerpt("海".repeat(20), 8)).toBe(`${"海".repeat(7)}…`);
+  expect(toExcerpt("😀".repeat(20), 8)).toBe(`${"😀".repeat(3)}…`);
 });
 
 test("enum values can't inject GraphQL", () => {

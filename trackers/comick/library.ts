@@ -2,7 +2,7 @@ import type * as V from "../../sdk/vendetta";
 import { API } from "../../shared/comick";
 import { nullIfNotFound, withFallback } from "../../shared/errors";
 import { DAY } from "../../shared/time";
-import { TYPE_NAMES, STATUSES, TRANSLATION_STATUSES, fetchComic } from "./api";
+import { PUBLICATION, TYPE_NAMES, STATUSES, TRANSLATION_STATUSES, fetchComic } from "./api";
 import { coverUrl, typeLabel, titleFields, displayTitle } from "./mapping";
 
 const LIBRARY_API = `${API}/integrations/v1`;
@@ -42,6 +42,8 @@ export const library: NonNullable<V.Plugin["library"]> = {
           otherTitles: [...new Set<string>([e.title, ...(e.titles ?? []).map((t: any) => t.title)].filter(Boolean))],
           cover: await libraryCover(e, ctx),
           subtitle: typeLabel(e),
+          kind: TYPE_NAMES[e.country],
+          status: PUBLICATION[e.publication_status],
           ...titleFields({ ...e, md_titles: e.titles }),
           chapter: e.last_released_number ?? undefined,
           updatedAt: e.last_released_at ?? undefined,
