@@ -15,8 +15,9 @@ They only use official APIs, and all are unofficial: none of these sites made or
 | Hikka | Yes | Written, needs testing | Yes |
 | Bangumi | Yes | Written, needs testing. With a token | |
 | Shikimori | Yes | Not yet: the app has to be registered there | Yes |
+| MyAnimeList | Written; [the app has to be registered there](trackers/myanimelist/README.md) before anything works | The same | |
 
-The app comes with all of these. You only need this repository to change them or to make your own.
+The app comes with all of these but the last. You only need this repository to change them or to make your own.
 
 ## Folders
 

@@ -42,6 +42,9 @@ test("a signed repository stays signed", () => {
     expect(run([folder, "Mine"], key).exitCode).toBe(0);
     const signed = index();
     expect(JSON.parse(signed).publicKey).toStartWith("ed25519:");
+    // Nothing works on that site before the app is registered there.
+    const { clientId } = JSON.parse(readFileSync(join(import.meta.dir, "trackers/myanimelist/manifest.json"), "utf8")).auth;
+    expect(JSON.parse(signed).plugins.some((p: any) => p.id === "net.myanimelist")).toBe(clientId !== "");
     const without = run([folder]);
     expect([without.exitCode, without.stderr.toString().includes("is signed")]).toEqual([1, true]);
     expect(index()).toBe(signed);

@@ -1,0 +1,67 @@
+{
+  "formatVersion": 1,
+  "id": "net.myanimelist",
+  "name": "MyAnimeList",
+  "description": "Track manga, manhwa and manhua with MyAnimeList. Unofficial.",
+  "version": "0.1.0",
+  "minAppVersion": "0.1.0",
+  "hosts": ["api.myanimelist.net", "myanimelist.net"],
+  "rateLimits": [
+    { "host": "api.myanimelist.net", "requests": 3, "perSeconds": 1 },
+    { "host": "api.myanimelist.net", "requests": 90, "perSeconds": 60 }
+  ],
+  "auth": {
+    "type": "oauth2-pkce",
+    "clientId": "",
+    "redirectUri": "party.cleo.vendetta:/oauth/myanimelist",
+    "authorizeUrl": "https://myanimelist.net/v1/oauth2/authorize",
+    "tokenUrl": "https://myanimelist.net/v1/oauth2/token",
+    "codeChallengeMethod": "plain",
+    "scopes": [{ "id": "write:users", "name": "See and change your list" }],
+    "attachTo": [
+      "https://api.myanimelist.net/v2/users/@me",
+      "https://api.myanimelist.net/v2/manga/*/my_list_status",
+      "https://api.myanimelist.net/v2/manga/*?fields=my_list_status"
+    ]
+  },
+  "tracking": {
+    "statuses": ["reading", "rereading", "completed", "onHold", "dropped", "planned"],
+    "score": { "min": 1, "max": 10, "step": 1 },
+    "volumes": true,
+    "keeps": ["startedAt", "finishedAt", "rereads", "note", "priority"], "openNotes": true
+  },
+  "searchPlaceholder": "Search MyAnimeList",
+  "seriesAddresses": ["https://myanimelist.net/manga/{number}"],
+  "tabs": [{ "id": "home", "title": "Home", "icon": "home", "page": { "id": "home", "title": "MyAnimeList" } }],
+  "theme": {
+    "light": "light",
+    "dark": "dark",
+    "style": "index",
+    "cornerRadius": 2,
+    "coverAspect": 0.706,
+    "variants": [
+      {
+        "id": "light", "name": "Light", "dark": false,
+        "colors": {
+          "background": "#ffffff", "card": "#f5f7fb", "fill": "#e1e7f5", "border": "#d5dbe8",
+          "text": "#1f2430", "mutedText": "#5b6475", "primary": "#2e51a2", "onPrimary": "#ffffff", "link": "#1c439b",
+          "destructive": "#a12f31", "positive": "#1f7a35",
+          "bar": "#2e51a2", "onBar": "#ffffff",
+          "rank1": "#2e51a2", "rank2": "#4065ba", "rank3": "#5b6475", "star": "#9c5a00",
+          "reading": "#1f7a35", "completed": "#26448f", "onHold": "#8a6100", "dropped": "#a12f31", "planned": "#5b6475"
+        }
+      },
+      {
+        "id": "dark", "name": "Dark", "dark": true,
+        "colors": {
+          "background": "#121212", "card": "#1c1d21", "fill": "#282b33", "border": "#353a46",
+          "text": "#e4e6ea", "mutedText": "#a5acba", "primary": "#abc4ed", "onPrimary": "#13213f", "link": "#abc4ed",
+          "destructive": "#f08a8a", "positive": "#69c779",
+          "bar": "#24407f", "onBar": "#ffffff",
+          "rank1": "#2e51a2", "rank2": "#4065ba", "rank3": "#5b6475", "star": "#f0b04f",
+          "reading": "#69c779", "completed": "#8fb0ee", "onHold": "#f1c83e", "dropped": "#f08a8a", "planned": "#c3c3c3"
+        }
+      }
+    ]
+  }
+}

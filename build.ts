@@ -31,6 +31,9 @@ if (before.publicKey && !key) throw new Error(`${out} is signed. Run this with S
 const signature = (id: string, v: { version: string; sha256: string }) =>
   key && sign(null, Buffer.from(`vendetta-plugin\n${id}\n${v.version}\n${v.sha256}`), key).toString("base64");
 
+/** Sites that answer nothing at all before the app is registered there. Left out until their manifest has a `clientId`. */
+const NEEDS_CLIENT_ID = ["net.myanimelist"];
+
 const plugins: any[] = [];
 const made: [file: string, data: Uint8Array][] = [];
 // Both kinds go into one flat repository, where installed apps look for updates by id.
@@ -42,6 +45,10 @@ for (const { kind, dir } of folders.sort((a, b) => basename(a.dir).localeCompare
   const problems = check(m, kind);
   if (plugins.some((p) => p.id === m.id)) problems.push(`another plugin is called ${m.id} as well`);
   if (problems.length) throw new Error(`${join(dir, "manifest.json")}: ${problems.join("; ")}`);
+  if (NEEDS_CLIENT_ID.includes(m.id) && !m.auth.clientId) {
+    console.log(`${m.name} is left out: its clientId is still empty`);
+    continue;
+  }
   const built = await build({ entrypoints: [join(dir, "plugin.ts")], format: "esm", target: "browser", minify: { syntax: true, whitespace: true } });
   if (!built.success) throw new AggregateError(built.logs, `${dir} did not build`);
   const files: [string, Uint8Array][] = [
