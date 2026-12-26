@@ -70,6 +70,8 @@ export const say = words({
   share: ["Поделиться", "Share"],
   about: ["Обзор", "Overview"],
   similar: ["Похожее", "Similar"],
+  appearsIn: ["Появляется в", "Appears In"],
+  openPage: ["Открыть на Шикимори", "Open on Shikimori"],
   information: ["Информация", "Information"],
   themes: ["Темы", "Themes"],
   links: ["Ссылки", "Links"],

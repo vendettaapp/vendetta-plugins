@@ -5,6 +5,9 @@ import { isoTime } from "../../shared/time";
 import { COUNTRIES, STATUSES } from "./api";
 
 export const cover = (m: any): string | undefined => (/\/default\.\w+$/.test(m.coverImage?.extraLarge ?? "") ? undefined : m.coverImage?.extraLarge ?? undefined);
+export const nameOf = (person: any): string => person.name.full.replace(/\s+/g, " ").trim();
+/** What a character is in a series. */
+export const ROLES: Record<string, string> = { MAIN: "Main", SUPPORTING: "Supporting", BACKGROUND: "Background" };
 export const title = (m: any): string => m.title.english ?? m.title.romaji ?? m.title.native ?? "Untitled";
 export const demographics = (m: any): string[] => (m.tags ?? []).filter((t: any) => t.category === "Demographic").map((t: any) => t.name);
 export const type = (m: any): string | undefined => (m.format === "ONE_SHOT" ? "One-shot" : COUNTRIES[m.countryOfOrigin]);

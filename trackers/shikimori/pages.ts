@@ -76,6 +76,8 @@ export function page(ref: V.PageRef, ctx: V.Context): V.Page {
     }
     case "person":
       return { title: ref.title, sections: [{ id: "person", placeholder: "grid", endless: true }], follow: "person" };
+    case "character":
+      return { title: ref.title, sections: [{ id: "character", placeholder: { type: "text", layout: "intro" } }, { id: "appearances", title: t("appearsIn"), placeholder: "grid" }] };
     case "franchise":
       return { title: ref.title, sections: [{ id: "franchise", placeholder: "grid", endless: true }] };
   }
@@ -88,6 +90,8 @@ const home = (ctx: V.Context) =>
 
 export const genres = async (ctx: V.Context): Promise<any[]> =>
   (await ask("{genres(entryType:Manga){id name russian kind}}", 7 * DAY, ctx)).genres.filter((g: any) => mature(ctx) || !["Hentai", "Yaoi", "Yuri", "Erotica"].includes(g.name));
+
+const character = (ref: V.PageRef, ctx: V.Context): Promise<any> => rest(`characters/${Number(ref.params!.id)}`, {}, DAY, ctx);
 
 export async function section(ref: V.PageRef, id: string, selected: Record<string, string>, cursor: string | null, ctx: V.Context): Promise<V.SectionContent> {
   const t = say(ctx);
@@ -106,6 +110,11 @@ export async function section(ref: V.PageRef, id: string, selected: Record<strin
     if (id === "rated") return { component: { type: "series", layout: "ranking", items: items.slice(0, BEST) } };
     return { component: { type: "series", items, ranked: RANKED.includes(id) } };
   }
+  const worksOf = async (mangas: any[]): Promise<V.SectionContent> => {
+    const ids = unique<string>(mangas.map((m) => isComic(m) && String(m.id)));
+    const items = await byIds(ids.slice((page - 1) * 50, page * 50), ctx);
+    return { component: { type: "series", layout: "grid", items: items.map((m) => item(m, ctx)) }, cursor: ids.length > page * 50 ? String(page + 1) : null };
+  };
   switch (name) {
     case "list": {
       const list = LISTS[ref.params?.list ?? ""];
@@ -120,12 +129,20 @@ export async function section(ref: V.PageRef, id: string, selected: Record<strin
       return grid({ franchise: ref.params!.name!, order: "aired_on" }, DAY);
     case "genres":
       return { component: { type: "chips", layout: "row", items: (await genres(ctx)).filter((g) => g.kind !== "theme").map((g) => ({ text: named(g, ctx), action: genreSearch(g) })) } };
-    case "person": {
-      const works: any[] = (await rest(`people/${Number(ref.params!.id)}`, {}, DAY, ctx)).works;
-      const ids = unique<string>(works.map((w) => isComic(w.manga) && String(w.manga.id)));
-      const items = await byIds(ids.slice((page - 1) * 50, page * 50), ctx);
-      return { component: { type: "series", layout: "grid", items: items.map((m) => item(m, ctx)) }, cursor: ids.length > page * 50 ? String(page + 1) : null };
+    case "person":
+      return worksOf((await rest(`people/${Number(ref.params!.id)}`, {}, DAY, ctx)).works.map((w: any) => w.manga));
+    case "character": {
+      const c = await character(ref, ctx);
+      const shown = named(c, ctx);
+      const image: string | undefined = c.image?.original;
+      return { component: {
+        type: "text", layout: "intro", title: shown, text: bbcode(c.description ?? "") || undefined, image: image && !image.includes("missing") ? `${SITE}${image}` : undefined,
+        note: unique<string>([c.name, c.russian, c.japanese, c.altname]).filter((n) => n !== shown).join(" · ") || undefined,
+        buttons: [{ title: t("openPage"), icon: "globe", action: { type: "openUrl", url: `${SITE}${c.url}` } }],
+      } };
     }
+    case "appearances":
+      return worksOf((await character(ref, ctx)).mangas ?? []);
     case "related": {
       const m = await record(Number(about), ctx);
       const sorted = [...related(m, ctx)].sort((a, b) =>

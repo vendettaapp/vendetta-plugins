@@ -7,7 +7,7 @@ import { relationKind } from "../../shared/relations";
 import { unhtml, unique } from "../../shared/text";
 import { HOUR } from "../../shared/time";
 import { COUNTRIES, ITEM, LANGUAGES, PUBLICATION, SOURCES, allowed, mature, remembered } from "./api";
-import { REVIEW, cover, demographics, genres, item, named, review, spoilers, title, type } from "./mapping";
+import { REVIEW, ROLES, cover, demographics, genres, item, nameOf, named, review, spoilers, title, type } from "./mapping";
 
 const SERIES = `query($id:Int){Media(id:$id,type:MANGA){
   ${ITEM} bannerImage idMal siteUrl synonyms description chapters volumes status source averageScore meanScore popularity favourites
@@ -15,15 +15,15 @@ const SERIES = `query($id:Int){Media(id:$id,type:MANGA){
   tags{name category rank isGeneralSpoiler isMediaSpoiler isAdult}
   externalLinks{url site type language isDisabled}
   rankings{rank type allTime format}
-  stats{scoreDistribution{score amount}}
+  stats{scoreDistribution{score amount} statusDistribution{status amount}}
   staff(sort:RELEVANCE,perPage:25){edges{role node{id name{full}}}}
-  characters(sort:[ROLE,RELEVANCE,ID],perPage:20){edges{role node{name{full} image{large} siteUrl}}}
+  characters(sort:[ROLE,RELEVANCE,ID],perPage:20){edges{role node{id name{full} image{large}}}}
   relations{edges{relationType(version:2) node{${ITEM}}}}
   recommendations(sort:RATING_DESC,perPage:25){nodes{rating mediaRecommendation{${ITEM}}}}
   reviews(sort:RATING_DESC,perPage:10){nodes{${REVIEW}}}
 }}`;
 
-const nameOf = (person: any): string => person.name.full.replace(/\s+/g, " ").trim();
+const LISTS: [string, V.TrackingStatus][] = [["CURRENT", "reading"], ["PLANNING", "planned"], ["COMPLETED", "completed"], ["PAUSED", "onHold"], ["DROPPED", "dropped"]];
 
 const RELATIONS: Record<string, string> = {
   ADAPTATION: "Adaptation", PREQUEL: "Prequel", SEQUEL: "Sequel", PARENT: "Parent story", SIDE_STORY: "Side story", CHARACTER: "Same characters", SUMMARY: "Summary",
@@ -91,6 +91,10 @@ export async function series(id: string, ctx: V.Context): Promise<V.SeriesForm> 
     } : undefined,
     rank: m.rankings?.find((r: any) => r.allTime && r.type === "POPULAR")?.rank,
     readers: m.popularity || undefined,
+    lists: LISTS.flatMap(([id, status]) => {
+      const count = m.stats?.statusDistribution?.find((s: any) => s.status === id)?.amount;
+      return count ? [{ status, count }] : [];
+    }),
 
     description: m.description ? unhtml(spoilers(m.description)) : undefined,
     genres: genres(m),
@@ -103,7 +107,7 @@ export async function series(id: string, ctx: V.Context): Promise<V.SeriesForm> 
       .map((t: any): V.Chip => ({ text: t.name, action: include("tags", t.name) })),
     characters: (m.characters?.edges ?? []).map((e: any): V.Person => ({
       name: nameOf(e.node), image: /\/default\.\w+$/.test(e.node.image?.large ?? "") ? undefined : e.node.image?.large ?? undefined,
-      detail: { MAIN: "Main", SUPPORTING: "Supporting", BACKGROUND: "Background" }[e.role as string], action: { type: "openUrl", url: e.node.siteUrl },
+      detail: ROLES[e.role], action: { type: "openPage", page: { id: "character", title: nameOf(e.node), params: { id: String(e.node.id) } } },
     })),
     links: links(m),
     related: (m.relations?.edges ?? []).filter((e: any) => ok(e.node)).map((e: any) => item(e.node, { subtitle: RELATIONS[e.relationType] ?? "Related", relationKind: relationKind(e.relationType) })),

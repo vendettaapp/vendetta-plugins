@@ -122,7 +122,7 @@ test("a series page has numbers, people and related series, and only tabs with c
   const poster = { mainUrl: "https://x/p.webp" };
   const full = {
     ...manga, url: "https://shikimori.io/mangas/126287", description: "", scoresStats: [{ score: 9, count: 3 }, { score: 10, count: 1 }], statusesStats: [{ status: "watching", count: 5 }],
-    personRoles: [{ rolesEn: ["Story"], person: { id: "1", name: "Kanehito Yamada", russian: "Канэхито Ямада", poster } }], characterRoles: [{ rolesEn: ["Main"], character: { name: "Frieren", russian: "Фрирен", url: "https://x/c", poster } }],
+    personRoles: [{ rolesEn: ["Story"], person: { id: "1", name: "Kanehito Yamada", russian: "Канэхито Ямада", poster } }], characterRoles: [{ rolesEn: ["Main"], character: { id: "7", name: "Frieren", russian: "Фрирен", poster } }],
     related: [{ relationKind: "other", manga: { ...manga, id: "8", airedOn: { year: 2001 } } }, { relationKind: "sequel", manga: { ...manga, id: "9", airedOn: { year: 2024 } } }, { relationKind: "other", manga: null }, { relationKind: "sequel", manga: { ...manga, id: "10", kind: "light_novel" } }],
     topic: { id: "4", commentsCount: 0 },
   };
@@ -135,4 +135,18 @@ test("a series page has numbers, people and related series, and only tabs with c
   const order = async (sort: string) => ((await plugin.section({ id: "series" }, "related:126287", { sort }, null, ctx)).component as any).items.map((i: any) => [i.id, i.relation]);
   expect(await order("relation")).toEqual([["9", "Продолжение"], ["8", "Прочее"]]);
   expect(await order("year")).toEqual([["8", "Прочее"], ["9", "Продолжение"]]);
+});
+
+test("characters have a page here", async () => {
+  const about = { id: 7, name: "Frieren", russian: "Фрирен", japanese: "フリーレン", altname: "", image: { original: "/system/7.jpg" }, url: "/characters/7", description: "[spoiler=x]End[/spoiler]", mangas: [{ id: 1, kind: "light_novel" }] };
+  const asked: string[] = [];
+  const json = async (url: string) => (asked.push(url), about);
+  const ctx = { locale: "ru", settings: { matureContent: false, own: {} }, memo: (_: string, __: number, f: () => unknown) => f(), http: { json } } as unknown as Context;
+  const page = { id: "character", params: { id: "7" } };
+  const text = (await plugin.section(page, "character", {}, null, ctx)).component;
+  expect(text).toMatchObject({ layout: "intro", title: "Фрирен", note: "Frieren · フリーレン", image: "https://shikimori.io/system/7.jpg" });
+  expect((text as any).text).toContain("||End||");
+  // Novels can't be read here.
+  expect(await plugin.section(page, "appearances", {}, null, ctx)).toEqual({ component: { type: "series", layout: "grid", items: [] }, cursor: null });
+  expect(asked[0]).toBe("https://shikimori.io/api/characters/7");
 });

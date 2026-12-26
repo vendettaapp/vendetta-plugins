@@ -1,10 +1,16 @@
 import type * as V from "../../sdk/vendetta";
 import { name } from "../../shared/graphql";
+import { unique } from "../../shared/text";
 import { DAY, HOUR, isoDay } from "../../shared/time";
 import { ALL_TYPES, type Arguments, ITEM, PERIODS, allowed, countries, media, remembered } from "./api";
-import { REVIEW, cover, item, review } from "./mapping";
+import { REVIEW, ROLES, cover, item, nameOf, review, reviewText } from "./mapping";
 
 const day = (daysAgo: number) => Number(isoDay(daysAgo).replaceAll("-", ""));
+
+/** How the works of someone can be sorted. */
+const WORKS: V.Choice[] = [
+  { id: "POPULARITY_DESC", title: "Most popular" }, { id: "START_DATE_DESC", title: "Newest" }, { id: "START_DATE", title: "Oldest" }, { id: "SCORE_DESC", title: "Highest rated" },
+];
 
 /** Rankings with a page of their own. */
 const RANKINGS: Record<string, { title: string; hasPeriods?: boolean; args: (days: string) => Arguments }> = {
@@ -58,7 +64,9 @@ export function page(ref: V.PageRef): V.Page {
     case "reviews":
       return { title: ref.title, sections: [{ id: "allReviews", placeholder: { type: "comments", layout: "reviews" } }] };
     case "person":
-      return { title: ref.title, sections: [{ id: "person", placeholder: "grid" }], follow: "person" };
+      return { title: ref.title, sections: [{ id: "person", selectors: [{ id: "sort", style: "menu", options: WORKS }], placeholder: "grid" }], follow: "person" };
+    case "character":
+      return { title: ref.title, sections: [{ id: "character", placeholder: { type: "text", layout: "intro" } }, { id: "appearances", title: "Appears In", placeholder: "grid" }] };
   }
   throw new Error(`AniList has no page called ${ref.id}`);
 }
@@ -80,6 +88,21 @@ const reviewList = (data: any, layout: "cards" | "reviews", page: number, ctx: V
   component: { type: "comments", layout, items: data.reviews.filter((r: any) => allowed(ctx)(r.media)).map((r: any) => review(r, item(r.media))) },
   cursor: data.pageInfo.hasNextPage ? String(page + 1) : null,
 });
+
+const CHARACTER = "query($id:Int){Character(id:$id){name{full native alternative} image{large} description siteUrl}}";
+
+/** Someone who writes and draws can be there twice, once for each. */
+function works(found: any, role: (edge: any) => string | undefined, page: number, ctx: V.Context): V.SectionContent {
+  const known = new Map<number, { media: any; roles: string[] }>();
+  for (const edge of found.edges.filter((e: any) => allowed(ctx)(e.node))) {
+    const roles = known.get(edge.node.id)?.roles ?? [];
+    known.set(edge.node.id, { media: edge.node, roles: unique([...roles, ...[role(edge)].filter((r) => r !== undefined)]) });
+  }
+  return {
+    component: { type: "series", layout: "grid", items: [...known.values()].map(({ media, roles }) => item(media, roles.length ? { subtitle: roles.join(", ") } : {})) },
+    cursor: found.pageInfo.hasNextPage ? String(page + 1) : null,
+  };
+}
 
 export async function section(ref: V.PageRef, id: string, selected: Record<string, string>, cursor: string | null, ctx: V.Context): Promise<V.SectionContent> {
   const page = Number(cursor ?? 1);
@@ -112,11 +135,23 @@ export async function section(ref: V.PageRef, id: string, selected: Record<strin
       return { component: { type: "series", layout: "grid", items: found.media.map((m: any) => item(m)) }, cursor: found.pageInfo.hasNextPage ? String(page + 1) : null };
     }
     case "person": {
-      const query = `query($id:Int,$page:Int){Staff(id:$id){staffMedia(type:MANGA,sort:POPULARITY_DESC,page:$page,perPage:25){pageInfo{hasNextPage} nodes{${ITEM}}}}}`;
+      const sort = WORKS.find((w) => w.id === selected.sort)?.id ?? WORKS[0]!.id;
+      const query = `query($id:Int,$page:Int){Staff(id:$id){staffMedia(type:MANGA,sort:${sort},page:$page,perPage:25){pageInfo{hasNextPage} edges{staffRole node{${ITEM}}}}}}`;
       const found = (await remembered(query, { id: Number(ref.params!.id), page }, DAY, ctx)).Staff.staffMedia;
-      // Someone who writes and draws is there twice.
-      const known = new Map<number, any>(found.nodes.filter(allowed(ctx)).map((m: any) => [m.id, m]));
-      return { component: { type: "series", layout: "grid", items: [...known.values()].map((m) => item(m)) }, cursor: found.pageInfo.hasNextPage ? String(page + 1) : null };
+      return works(found, (e) => e.staffRole, page, ctx);
+    }
+    case "character": {
+      const c = (await remembered(CHARACTER, { id: Number(ref.params!.id) }, DAY, ctx)).Character;
+      const names = unique<string>([c.name.native, ...(c.name.alternative ?? [])].map((n) => n?.trim()).filter((n) => n && n !== c.name.full));
+      const image = c.image?.large;
+      return { component: {
+        type: "text", layout: "intro", title: nameOf(c), text: reviewText(c.description ?? "") || undefined, image: /\/default\.\w+$/.test(image ?? "") ? undefined : image ?? undefined,
+        note: names.join(" · ") || undefined, buttons: [{ title: "Open on AniList", icon: "globe", action: { type: "openUrl", url: c.siteUrl } }],
+      } };
+    }
+    case "appearances": {
+      const query = `query($id:Int,$page:Int){Character(id:$id){media(type:MANGA,sort:POPULARITY_DESC,page:$page,perPage:25){pageInfo{hasNextPage} edges{characterRole node{${ITEM}}}}}}`;
+      return works((await remembered(query, { id: Number(ref.params!.id), page }, DAY, ctx)).Character.media, (e) => ROLES[e.characterRole], page, ctx);
     }
   }
   throw new Error(`AniList has no section called ${id}`);

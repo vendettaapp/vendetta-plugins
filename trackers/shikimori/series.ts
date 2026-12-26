@@ -14,7 +14,7 @@ import { type Word, say } from "./texts";
 
 const SERIES = `${ITEM} malId url description licenseNameRu franchise volumes licensors releasedOn{year}
   scoresStats{score count} statusesStats{status count} publishers{id name} genres{id}
-  externalLinks{kind url} personRoles{rolesEn person{id name russian poster{mainUrl}}} characterRoles{rolesEn character{name russian url poster{mainUrl}}}
+  externalLinks{kind url} personRoles{rolesEn person{id name russian poster{mainUrl}}} characterRoles{rolesEn character{id name russian poster{mainUrl}}}
   related{relationKind manga{${ITEM}}}`;
 
 export const genreSearch = (g: any): V.Action =>
@@ -112,7 +112,7 @@ export async function series(address: string, ctx: V.Context): Promise<V.SeriesF
       { label: t("licensor"), value: m.licensors?.join(", ") },
     ],
     characters: (m.characterRoles ?? []).filter((r: any) => r.rolesEn.includes("Main") && r.character).slice(0, 12)
-      .map(({ character: c }: any) => ({ name: named(c, ctx), image: picture(c), action: { type: "openUrl", url: c.url } })),
+      .map(({ character: c }: any) => ({ name: named(c, ctx), image: picture(c), action: { type: "openPage", page: { id: "character", title: named(c, ctx), params: { id: c.id } } } })),
     links: sites,
 
     tabs: [

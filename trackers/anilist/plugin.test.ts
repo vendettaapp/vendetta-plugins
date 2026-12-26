@@ -128,3 +128,20 @@ test("reviews lose AniList's own formatting and keep spoilers hidden", () => {
   expect(brief("He ||dies at the end|| there", 8)).toBe("He … the");
   expect(reviewText("~!img(https://x/y.png)!~Good")).toBe("Good");
 });
+
+test("a character has a page here, and an author's works say what they did", async () => {
+  const character = { name: { full: "Frieren", native: "フリーレン", alternative: ["Frieren", " "] }, image: { large: "https://x/f.png" }, description: "Mage. ~!She wins.!~", siteUrl: "https://anilist.co/character/1" };
+  const about = await plugin.section({ id: "character", params: { id: "1" } }, "character", {}, null, site({ Character: character }).ctx);
+  expect(about.component).toMatchObject({ type: "text", layout: "intro", title: "Frieren", text: "Mage. ||She wins.||", note: "フリーレン" });
+  const appearances = { Character: { media: { pageInfo: { hasNextPage: false }, edges: [{ characterRole: "MAIN", node: media }, { characterRole: "MAIN", node: { ...media, id: 2, format: "NOVEL" } }] } } };
+  const list = await plugin.section({ id: "character", params: { id: "1" } }, "appearances", {}, null, site(appearances).ctx);
+  expect((list.component as any).items.map((i: any) => [i.id, i.subtitle])).toEqual([["118586", "Main"]]);
+
+  const staffMedia = { pageInfo: { hasNextPage: true }, edges: [{ staffRole: "Story", node: media }, { staffRole: "Art", node: media }] };
+  const { ctx, calls } = site({ Staff: { staffMedia } });
+  const works = await plugin.section({ id: "person", params: { id: "3" } }, "person", { sort: "START_DATE_DESC" }, null, ctx);
+  expect((works.component as any).items.map((i: any) => i.subtitle)).toEqual(["Story, Art"]);
+  expect(works.cursor).toBe("2");
+  await plugin.section({ id: "person", params: { id: "3" } }, "person", { sort: "ID){id}" }, null, ctx);
+  expect(calls.map((c) => /sort:(.*?),/.exec(c.query)![1])).toEqual(["START_DATE_DESC", "POPULARITY_DESC"]);
+});
