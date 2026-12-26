@@ -3,7 +3,7 @@
   "id": "tv.bangumi",
   "name": "Bangumi",
   "description": "Track manga, manhwa and manhua with Bangumi 番组计划, in Chinese or English. Unofficial.",
-  "version": "0.4.3",
+  "version": "0.5.0",
   "minAppVersion": "0.1.0",
   "hosts": ["api.bgm.tv"],
   "rateLimits": [{ "host": "api.bgm.tv", "requests": 4, "perSeconds": 1 }],
@@ -18,7 +18,8 @@
   "tracking": {
     "statuses": ["reading", "completed", "onHold", "dropped", "planned"],
     "score": { "min": 1, "max": 10, "step": 1 },
-    "volumes": true
+    "volumes": true,
+    "keeps": ["note", "private"], "openNotes": true
   },
   "settings": [
     {

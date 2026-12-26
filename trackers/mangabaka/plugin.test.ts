@@ -17,7 +17,8 @@ const series = {
   ],
   cover: { url_template: "https://x/w{width}/y.{format}" },
 };
-const saved: Tracking = { status: "onHold", chapter: "12.5", volume: "2", score: 73 };
+const nothing = { startedAt: null, finishedAt: null, rereads: null, note: null, private: false, lists: [], priority: "medium" as const };
+const saved: Tracking = { status: "onHold", chapter: "12.5", volume: "2", score: 73, ...nothing };
 
 function site(answer: unknown, locale = "en-US") {
   const calls: any[] = [];
@@ -47,8 +48,8 @@ test("a missing entry is null, other failures are not", async () => {
   expect(await plugin.library.get("1", fail(404))).toBeNull();
   expect(plugin.library.get("1", fail(503))).rejects.toThrow();
   expect(await plugin.library.get("1", site({ data: entry }).ctx)).toEqual(saved);
-  expect(await plugin.library.get("1", site({ data: { state: "considering", progress_chapter: 0, progress_volume: null, rating: null } }).ctx))
-    .toEqual({ status: "planned", chapter: null, volume: null, score: null });
+  expect(await plugin.library.get("1", site({ data: { state: "considering", priority: 20, progress_chapter: 0, progress_volume: null, rating: null } }).ctx))
+    .toEqual({ status: "planned", chapter: null, volume: null, score: null, ...nothing });
 });
 
 test("sends only what changed", async () => {
@@ -67,6 +68,27 @@ test("sends only what changed", async () => {
     ["PATCH", "/v1/my/library/1995", { rating: 90 }],
     ["PATCH", "/v1/my/library/1995", { state: "completed", progress_chapter: null }],
   ]);
+});
+
+test("dates, notes and the reader's lists come and go", async () => {
+  const lists = [{ id: 4, name: "Best" }, { id: 5, name: "Later" }];
+  const full = { ...entry, start_date: "2026-03-08T00:00:00.000Z", number_of_rereads: 2, note: "mine", is_private: true, priority: 30, Entries: [{ library_list_id: 5 }] };
+  const calls: any[] = [];
+  const answers = async (url: string, options: any = {}) => {
+    calls.push([options.method ?? "GET", url.split("/library")[1], options.body && JSON.parse(options.body)]);
+    if (options.method === "POST") lists.push({ id: 6, name: JSON.parse(options.body).name });
+    return { data: url.endsWith("/lists") ? [...lists] : full };
+  };
+  const ctx = { settings: {}, http: { json: answers, request: answers } } as unknown as Context;
+  const known = (await plugin.library.get("1995", ctx))!;
+  expect(known).toEqual({ ...saved, startedAt: "2026-03-08", rereads: 2, note: "mine", private: true, lists: ["Later"], priority: "high" });
+  calls.length = 0;
+  await plugin.library.save("1995", { ...known, startedAt: "2026", finishedAt: "2026-04-01", rereads: 3, note: null, lists: ["Later", "New"], priority: "low" }, known, ctx);
+  expect(calls).toEqual([
+    ["GET", "/lists", undefined], ["POST", "/lists", { name: "New" }], ["GET", "/lists", undefined],
+    ["PATCH", "/1995", { finish_date: "2026-04-01", number_of_rereads: 3, note: null, priority: 10, lists: [5, 6] }],
+  ]);
+  expect(await plugin.library.lists(ctx)).toEqual(["Best", "Later", "New"]);
 });
 
 test("shows a series that lacks a rating, and tags without their place", async () => {

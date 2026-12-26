@@ -1,5 +1,5 @@
 import type * as V from "../../sdk/vendetta";
-import { changes, label, whole } from "../../shared/library";
+import { changes, details, label, whole, wholeDate } from "../../shared/library";
 import { unique } from "../../shared/text";
 import { HOUR } from "../../shared/time";
 import { API, HEADERS, ITEM, type Item, type Query, STATUSES, TYPES, get, unpack } from "./api";
@@ -14,8 +14,14 @@ const tracking = (e: Item): V.Tracking => ({
   // Kitsu only keeps which volumes someone owns.
   volume: null,
   score: e.ratingTwenty ? e.ratingTwenty / 2 : null,
+  startedAt: e.startedAt?.slice(0, 10) ?? null,
+  finishedAt: e.finishedAt?.slice(0, 10) ?? null,
+  rereads: e.reconsumeCount || null,
+  note: e.notes || null,
+  private: Boolean(e.private),
 });
 
+const FIELDS = "status,progress,ratingTwenty,reconsuming,reconsumeCount,startedAt,finishedAt,notes,private";
 /** The app adds the login to everything below. */
 const signed = async (path: string, query: Query, ctx: V.Context) => unpack(await ctx.http.json(`${API}${path}`, { query, headers: HEADERS }));
 const send = async (method: string, path: string, data: unknown, ctx: V.Context): Promise<Item | undefined> => {
@@ -35,7 +41,7 @@ const entryOf = async (id: string, ctx: V.Context): Promise<{ user: string; entr
   const user = (await account(ctx)).id;
   const found = await signed("/library-entries", {
     "filter[userId]": user, "filter[mangaId]": id, include: "manga", "fields[manga]": "chapterCount",
-    "fields[libraryEntries]": "status,progress,ratingTwenty,reconsuming,reconsumeCount,manga",
+    "fields[libraryEntries]": `${FIELDS},manga`,
   }, ctx);
   return { user, entry: found.data[0] };
 };
@@ -46,7 +52,7 @@ export const library = {
     const [user, offset] = cursor ? cursor.split(" ") : [(await account(ctx)).id, "0"];
     const found = await signed("/library-entries", {
       "filter[userId]": user, "filter[kind]": "manga", sort: "createdAt", include: "manga.categories", "page[limit]": 100, "page[offset]": offset,
-      "fields[libraryEntries]": "status,progress,ratingTwenty,reconsuming,progressedAt,createdAt,updatedAt,manga",
+      "fields[libraryEntries]": `${FIELDS},progressedAt,createdAt,updatedAt,manga`,
       "fields[manga]": `${ITEM["fields[manga]"]},abbreviatedTitles,chapterCount`, "fields[categories]": "title",
     }, ctx);
     return {
@@ -75,7 +81,8 @@ export const library = {
     if (!entry || status) {
       attributes.status = STATUS[wanted.status];
       attributes.reconsuming = wanted.status === "rereading";
-      if (entry && current?.status === "rereading" && wanted.status === "completed") attributes.reconsumeCount = (entry.reconsumeCount ?? 0) + 1;
+      // Older apps leave counting to the plugin.
+      if (entry && wanted.rereads === undefined && current?.status === "rereading" && wanted.status === "completed") attributes.reconsumeCount = (entry.reconsumeCount ?? 0) + 1;
     }
     if (chapter !== undefined) {
       // Kitsu counts in whole chapters, and refuses more than it knows of.
@@ -83,12 +90,16 @@ export const library = {
       attributes.progress = Math.min(whole(chapter)!, manga?.chapterCount || Infinity);
     }
     if (score !== undefined) attributes.ratingTwenty = score && Math.min(20, Math.max(2, Math.round(score * 2)));
+    const { startedAt, finishedAt, rereads, note, private: hidden } = details(wanted, current);
+    const more = { startedAt: wholeDate(startedAt), finishedAt: wholeDate(finishedAt), reconsumeCount: whole(rereads), notes: note === null ? "" : note, private: hidden };
+    Object.assign(attributes, Object.fromEntries(Object.entries(more).filter(([, value]) => value !== undefined)));
     if (entry && !Object.keys(attributes).length) return;
     const change = (entry: string, attributes: Record<string, unknown>) => send("PATCH", `/${entry}`, { type: "libraryEntries", id: entry, attributes }, ctx);
     const relationships = { user: { data: { type: "users", id: user } }, media: { data: { type: "manga", id } } };
     const saved = entry ? await change(entry.id, attributes) : await send("POST", "", { type: "libraryEntries", attributes, relationships }, ctx);
-    // Progress alone makes Kitsu choose a status of its own.
-    if (saved && saved.status !== STATUS[wanted.status]) await change(saved.id, { status: STATUS[wanted.status] });
+    // Progress alone makes Kitsu choose a status of its own, and it may count on its own too.
+    const isMiscounted = saved && more.reconsumeCount !== undefined && (saved.reconsumeCount ?? more.reconsumeCount) !== more.reconsumeCount;
+    if (saved && (saved.status !== STATUS[wanted.status] || isMiscounted)) await change(saved.id, { status: STATUS[wanted.status], reconsumeCount: isMiscounted ? more.reconsumeCount : undefined });
   },
   async remove(id, ctx) {
     const { entry } = await entryOf(id, ctx);

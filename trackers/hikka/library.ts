@@ -1,5 +1,5 @@
 import type * as V from "../../sdk/vendetta";
-import { changes, label, whole } from "../../shared/library";
+import { changes, details, label, whole, wholeDate } from "../../shared/library";
 import { unlessMissing } from "../../shared/missing";
 import { isoTime } from "../../shared/time";
 import { API, TYPES, next, post } from "./api";
@@ -15,6 +15,10 @@ const tracking = (e: any): V.Tracking => ({
   chapter: label(e.chapters),
   volume: label(e.volumes),
   score: e.score || null,
+  startedAt: isoTime(e.start_date)?.slice(0, 10) ?? null,
+  finishedAt: isoTime(e.end_date)?.slice(0, 10) ?? null,
+  rereads: e.rereads || null,
+  note: e.note || null,
 });
 
 export async function account(ctx: V.Context): Promise<V.Account> {
@@ -53,8 +57,12 @@ export const library = {
     // Saving replaces the whole entry, so notes, dates and the rest have to go along. Hikka counts in whole chapters.
     const e = (await entryOf(id, ctx)) ?? {};
     const { status, chapter, volume, score } = changes(wanted, current);
+    const { startedAt, finishedAt, rereads, note } = details(wanted, current);
+    // It answers with seconds, and takes both those and a date with a time.
+    const time = (day: string | null | undefined, now?: number | null) => (day ? `${day}T00:00:00Z` : day === null ? null : now ?? null);
     const body = {
-      note: e.note ?? null, rereads: e.rereads ?? 0, start_date: e.start_date ?? null, end_date: e.end_date ?? null,
+      note: note === undefined ? e.note ?? null : note, rereads: whole(rereads) ?? e.rereads ?? 0,
+      start_date: time(wholeDate(startedAt), e.start_date), end_date: time(wholeDate(finishedAt), e.end_date),
       status: status || !e.status ? STATUS[wanted.status] : e.status, chapters: whole(chapter) ?? e.chapters ?? 0, volumes: whole(volume) ?? e.volumes ?? 0,
       score: score === undefined ? e.score ?? 0 : Math.round(score ?? 0),
     };

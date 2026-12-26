@@ -16,7 +16,7 @@ const content = {
   data_type: "manga", slug: "sousou-no-frieren-1", media_type: "manga", status: "paused", chapters: null, image: "https://x/y.jpg", score: 8.87, genres: [{ slug: "fantasy", name_en: "Fantasy", name_ua: "Фентезі", type: "genre" }],
   title_en: "Frieren", title_original: "Sousou no Frieren", title_native: "葬送のフリーレン", title_ua: "Проводжальниця Фрірен",
 };
-const saved: Tracking = { status: "onHold", chapter: "12", volume: "2", score: 7 };
+const saved: Tracking = { status: "onHold", chapter: "12", volume: "2", score: 7, startedAt: "2023-11-14", finishedAt: null, rereads: 1, note: "good" };
 
 function site(...answers: unknown[]) {
   return reader({ language: "uk", titles: "uk" }, ...answers);
@@ -70,6 +70,8 @@ test("keeps everything that didn't change", async () => {
   expect(await save({ ...saved, volume: null, score: 9 }, saved)).toEqual({ ...kept, volumes: 0, score: 9 });
   expect(await save({ ...saved, chapter: "Extra", score: null }, saved)).toEqual({ ...kept, score: 0 });
   expect(await save({ ...saved, chapter: null, status: "completed" }, saved)).toEqual({ ...kept, chapters: 0, status: "completed" });
+  expect(await save({ ...saved, startedAt: null, finishedAt: "2026-04-01", rereads: 2, note: null }, saved)).toEqual({ ...kept, start_date: null, end_date: "2026-04-01T00:00:00Z", rereads: 2, note: null });
+  expect(await save({ status: "onHold", chapter: "13", volume: "2", score: 7 }, saved)).toEqual({ ...kept, chapters: 13 });
   expect(await save({ status: "planned", chapter: null, volume: null, score: null }, null, failure(404)))
     .toEqual({ note: null, rereads: 0, start_date: null, end_date: null, status: "planned", chapters: 0, volumes: 0, score: 0 });
 });

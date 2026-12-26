@@ -4,12 +4,12 @@ import type { Context, SeriesForm, Tracking } from "../../sdk/vendetta";
 import { bbcode } from "./mapping";
 import plugin from "./plugin";
 
-const rate = { id: "7", status: "on_hold", score: 8, chapters: 12, volumes: 2, createdAt: "2026-01-01T03:00:00+03:00", updatedAt: "2026-02-01T03:00:00+03:00" };
+const rate = { id: "7", status: "on_hold", score: 8, chapters: 12, volumes: 2, createdAt: "2026-01-01T03:00:00+03:00", updatedAt: "2026-02-01T03:00:00+03:00", rewatches: 1, text: "mine" };
 const manga = {
   id: "126287", name: "Sousou no Frieren", russian: "Провожающая в последний путь Фрирен", english: "Frieren", japanese: "葬送のフリーレン", synonyms: ["Frieren at the Funeral"], kind: "manga",
   status: "ongoing", score: 9.1, isCensored: false, chapters: 0, airedOn: { year: 2020 }, poster: { main2xUrl: "https://x/y.webp" }, genres: [{ name: "Shounen", russian: "Сёнен", kind: "demographic" }],
 };
-const saved: Tracking = { status: "onHold", chapter: "12", volume: "2", score: 8 };
+const saved: Tracking = { status: "onHold", chapter: "12", volume: "2", score: 8, rereads: 1, note: "mine" };
 
 function site(data: unknown, own = {}) {
   const calls: any[] = [];
@@ -66,6 +66,14 @@ test("sends only what changed", async () => {
     ["PATCH", "v2/user_rates/7", { score: 0 }],
     ["PATCH", "v2/user_rates/7", { status: "rewatching", chapters: 0 }],
   ]);
+});
+
+test("a time read again counts once, also when the site counts on its own", async () => {
+  const { ctx, calls } = site(mine({ ...rate, status: "rewatching" }));
+  const request = async (url: string, options: any) => (await ctx.http.request(url, options), { body: JSON.stringify({ id: 7, rewatches: 3 }) });
+  const signed = { ...ctx, http: { ...ctx.http, request } } as unknown as Context;
+  await plugin.library.save("126287", { ...saved, status: "completed", rereads: 2, note: null }, { ...saved, status: "rereading" }, signed);
+  expect(calls.filter((c) => c.method === "PATCH").map((c) => c.body.user_rate)).toEqual([{ status: "completed", rewatches: 2, text: "" }, { rewatches: 2 }]);
 });
 
 test("adds and removes entries", async () => {

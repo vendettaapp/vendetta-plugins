@@ -1,5 +1,5 @@
 import type * as V from "../../sdk/vendetta";
-import { changes, label, number, whole } from "../../shared/library";
+import { changes, details, label, number, whole } from "../../shared/library";
 import { unlessMissing } from "../../shared/missing";
 import { unhtml, unique } from "../../shared/text";
 import { DAY } from "../../shared/time";
@@ -13,7 +13,26 @@ const NAMES: Record<string, V.TrackingStatus> = { read: "reading", wish: "planne
 const listOf = (status: V.TrackingStatus) => Math.max(0, LISTS.indexOf(status));
 
 /** People can make lists of their own, each of one of the five kinds. */
-const lists = (ctx: V.Context): Promise<{ list_id: number; type: string }[]> => ctx.memo("lists", 300, () => ctx.http.json(`${API}/lists`));
+interface List { list_id: number; title: string; type: string; custom?: boolean }
+/** Those that were made here since the site was asked. */
+const added = new Map<number, List>();
+const lists = async (ctx: V.Context): Promise<List[]> => {
+  const known: List[] = await ctx.memo("lists", 300, () => ctx.http.json(`${API}/lists`));
+  return [...known, ...[...added.values()].filter((l) => !known.some((k) => k.list_id === l.list_id))];
+};
+/** The name of someone's own list. The others are what the app calls a status. */
+const nameOf = (id: number, all: List[]) => all.filter((l) => l.custom && l.list_id === id).map((l) => l.title);
+/** The number of someone's own list, which is made when there is none. */
+async function named(title: string, status: V.TrackingStatus, ctx: V.Context): Promise<number> {
+  const find = (all: List[]) => all.find((l) => l.custom && l.title === title);
+  const known = find(await lists(ctx));
+  if (known) return known.list_id;
+  await send("POST", "/lists", { title, type: Object.keys(NAMES).find((k) => NAMES[k] === status) ?? "read" }, ctx);
+  const made = find(await ctx.http.json(`${API}/lists`));
+  if (!made) throw new Error(`MangaUpdates didn't make the list ${title}`);
+  added.set(made.list_id, made);
+  return made.list_id;
+}
 const statusOf = (list: number, type?: string): V.TrackingStatus => NAMES[type ?? ""] ?? LISTS[list] ?? "reading";
 
 const entryOf = (id: string, ctx: V.Context): Promise<any> => unlessMissing(ctx.http.json(`${API}/lists/series/${encodeURIComponent(id)}`));
@@ -31,7 +50,8 @@ export async function account(ctx: V.Context): Promise<V.Account> {
 export const library = {
   async list(cursor, ctx) {
     // The cursor has the page, and the lists still to come.
-    const [page, left] = cursor ? [Number(cursor.split(" ")[0]), cursor.split(" ")[1]!.split(",").map(Number)] : [1, (await lists(ctx)).map((l) => l.list_id)];
+    const all = await lists(ctx);
+    const [page, left] = cursor ? [Number(cursor.split(" ")[0]), cursor.split(" ")[1]!.split(",").map(Number)] : [1, all.map((l) => l.list_id)];
     const id = left[0];
     if (id === undefined) return { entries: [], cursor: null };
     const found = await post(`/lists/${id}/search`, { page, perpage: PAGE }, ctx);
@@ -50,7 +70,7 @@ export const library = {
           status: publication(s.status),
           facets: { Type: s.type, ...(s.status ? { Publication: STATUSES[publication(s.status) ?? ""] ?? "Unknown" } : {}) },
         }),
-        tracking: { status: statusOf(id, found.list?.type ?? e.list_type), chapter: label(status.chapter), volume: label(status.volume), score: r.metadata?.user_rating || null },
+        tracking: { status: statusOf(id, found.list?.type ?? e.list_type), chapter: label(status.chapter), volume: label(status.volume), score: r.metadata?.user_rating || null, lists: nameOf(id, all) },
         addedAt: time(e.time_added),
       };
     }));
@@ -62,15 +82,20 @@ export const library = {
     if (!entry) return null;
     known.set(id, entry.list_id);
     const rating = await unlessMissing<any>(ctx.http.json(`${API}${ratingOf(id)}`));
-    return { status: statusOf(entry.list_id, entry.list_type), chapter: label(entry.status?.chapter), volume: label(entry.status?.volume), score: rating?.rating || null };
+    return {
+      status: statusOf(entry.list_id, entry.list_type), chapter: label(entry.status?.chapter), volume: label(entry.status?.volume), score: rating?.rating || null,
+      lists: nameOf(entry.list_id, await lists(ctx)),
+    };
   },
   async save(id, wanted, current, ctx) {
     const { status: moved, chapter, volume, score } = changes(wanted, current);
-    if (!current || moved || chapter !== undefined || volume !== undefined) {
+    // It is on one list only, and the kind of that is its status.
+    const own = details(wanted, current).lists;
+    if (!current || moved || own || chapter !== undefined || volume !== undefined) {
       // MangaUpdates counts in whole numbers, and wants those that stay as well.
       const status = { chapter: whole(chapter) ?? number(current?.chapter), volume: whole(volume) ?? number(current?.volume) };
       // Someone's own list stays the same for as long as its kind does.
-      const list = current && !moved ? known.get(id) ?? (await entryOf(id, ctx))?.list_id : undefined;
+      const list = own ? own.length ? await named(own.at(-1)!, wanted.status, ctx) : undefined : current && !moved ? known.get(id) ?? (await entryOf(id, ctx))?.list_id : undefined;
       // Both go at once: it takes one change in five seconds.
       const entry = { series: { id: Number(id) }, list_id: list ?? listOf(wanted.status), status };
       if (current) known.delete(id);
@@ -82,4 +107,5 @@ export const library = {
   async remove(id, ctx) {
     if (await entryOf(id, ctx)) await send("POST", "/lists/series/delete", [Number(id)], ctx);
   },
+  lists: async (ctx) => (await lists(ctx)).filter((l) => l.custom).map((l) => l.title),
 } satisfies V.Plugin["library"];

@@ -13,17 +13,17 @@ const series = (id: number, extra = {}) => ({
   series_id: id, title: "Sousou no Frieren", type: "Manga", genres: [{ genre: "Fantasy" }, { genre: "Shounen" }], bayesian_rating: 8.6, latest_chapter: 147, status: "15 Volumes (Hiatus)",
   associated: [{ title: "Frieren at the Funeral" }], ...extra,
 });
-const LISTS = [{ list_id: 0, type: "read" }, { list_id: 101, type: "read", custom: true }];
-const saved: Tracking = { status: "reading", chapter: "59", volume: "6", score: 9.5 };
+const LISTS = [{ list_id: 0, title: "Reading List", type: "read" }, { list_id: 101, title: "Best", type: "read", custom: true }];
+const saved: Tracking = { status: "reading", chapter: "59", volume: "6", score: 9.5, lists: [] };
 
 /** `entry` is what the library has of a series, `pages` what is on each list. */
 function site({ entry, rating, pages = {}, known = [series(Number(FRIEREN))] }: { entry?: any; rating?: number; pages?: Record<string, any>; known?: any[] }) {
-  const calls: any[] = [];
+  const calls: any[] = [], made: any[] = [];
   const fail = () => { throw Object.assign(new Error("404"), { status: 404 }); };
   const answer = (url: string, { method = "GET", body }: any = {}): any => {
     const path = url.replace("https://api.mangaupdates.com/v1", "");
     calls.push([method, path, body && JSON.parse(body)]);
-    if (path === "/lists") return LISTS;
+    if (path === "/lists") return method === "GET" ? [...LISTS, ...made] : made.push({ list_id: 102, custom: true, ...JSON.parse(body) });
     if (path.startsWith("/lists/series/") && method === "GET") return entry ?? fail();
     if (path.includes("/rating")) return rating ? { rating } : {};
     if (path.endsWith("/search")) return pages[path] ?? { total_hits: 0, results: [] };
@@ -60,7 +60,8 @@ test("lists every list, without novels", async () => {
   expect((await plugin.library.list("2 0,101", ctx)).cursor).toBe("1 101");
   const last = await plugin.library.list("1 101", ctx);
   expect(last.cursor).toBeNull();
-  expect(last.entries[0]!.tracking).toEqual({ status: "planned", chapter: null, volume: null, score: null });
+  expect(last.entries[0]!.tracking).toEqual({ status: "planned", chapter: null, volume: null, score: null, lists: ["Best"] });
+  expect(await plugin.library.lists(ctx)).toEqual(["Best"]);
 });
 
 test("reads an entry, and null without one", async () => {
@@ -70,17 +71,21 @@ test("reads an entry, and null without one", async () => {
 });
 
 test("saves in one change, and keeps someone's own list", async () => {
-  const save = async (wanted: Tracking, list = 0) => {
+  const save = async (wanted: Partial<Tracking>, list = 0) => {
     const { ctx, sent } = site({ entry: entry(list), rating: 9.5 });
     const current = await plugin.library.get(FRIEREN, ctx);
-    await plugin.library.save(FRIEREN, wanted, current, ctx);
+    await plugin.library.save(FRIEREN, { ...current!, ...wanted }, current, ctx);
     return sent();
   };
   const update = (list_id: number, status: unknown) => ["POST", "/lists/series/update", [{ series: { id: Number(FRIEREN) }, list_id, status }]];
   const rating = `/series/${FRIEREN}/rating?own`;
   expect(await save({ ...saved, chapter: "60.5" })).toEqual([update(0, { chapter: 60, volume: 6 })]);
-  expect(await save({ ...saved, chapter: "60" }, 101)).toEqual([update(101, { chapter: 60, volume: 6 })]);
-  expect(await save({ ...saved, status: "dropped" }, 101)).toEqual([update(3, { chapter: 59, volume: 6 })]);
+  expect(await save({ chapter: "60" }, 101)).toEqual([update(101, { chapter: 60, volume: 6 })]);
+  expect(await save({ status: "dropped" }, 101)).toEqual([update(3, { chapter: 59, volume: 6 })]);
+  // Onto one of their own, onto a new one, and back to where everyone's are.
+  expect(await save({ lists: ["Best"] })).toEqual([update(101, { chapter: 59, volume: 6 })]);
+  expect(await save({ lists: ["Later"], status: "onHold" })).toEqual([["POST", "/lists", { title: "Later", type: "hold" }], update(102, { chapter: 59, volume: 6 })]);
+  expect(await save({ lists: [] }, 101)).toEqual([update(0, { chapter: 59, volume: 6 })]);
   expect(await save({ ...saved, chapter: "Extra" })).toEqual([]);
   // The next chapter doesn't say its volume. The one on the site stays.
   expect(await save({ ...saved, chapter: "60", volume: null })).toEqual([update(0, { chapter: 60, volume: 6 })]);

@@ -14,7 +14,8 @@ const entry = (id = "7", of = "9", attributes = {}) => ({
   attributes: { status: "on_hold", progress: 12, ratingTwenty: 15, reconsuming: false, reconsumeCount: 1, progressedAt: "2026-02-01T00:00:00Z", createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-02-02T00:00:00Z", ...attributes },
 });
 const categories = [{ id: "1", type: "collections", layout: "tiles", attributes: { title: "Adventure" } }];
-const saved: Tracking = { status: "onHold", chapter: "12", volume: null, score: 7.5 };
+const nothing = { startedAt: null, finishedAt: null, note: null, private: false };
+const saved: Tracking = { status: "onHold", chapter: "12", volume: null, score: 7.5, rereads: 1, ...nothing };
 
 /** Answers by the start of `METHOD /path`; what is sent comes back like from Kitsu. */
 function site(entries: any[], media = [manga("9")], more = false) {
@@ -55,7 +56,7 @@ test("reads an entry, and null without one", async () => {
   expect(await plugin.library.get("9", site([entry()]).ctx)).toEqual(saved);
   expect(await plugin.library.get("9", site([]).ctx)).toBeNull();
   expect(await plugin.library.get("9", site([entry("7", "9", { status: "current", reconsuming: true, progress: 0, ratingTwenty: null })]).ctx))
-    .toEqual({ status: "rereading", chapter: null, volume: null, score: null });
+    .toEqual({ status: "rereading", chapter: null, volume: null, score: null, rereads: 1, ...nothing });
 });
 
 test("sends only what changed, and keeps the status", async () => {
@@ -70,7 +71,13 @@ test("sends only what changed, and keeps the status", async () => {
   expect(await save({ ...saved, score: 8.5 })).toEqual([patch({ ratingTwenty: 17 })]);
   expect(await save({ ...saved, chapter: "Extra", score: null })).toEqual([patch({ ratingTwenty: null })]);
   expect(await save({ ...saved, status: "rereading" })).toEqual([patch({ status: "current", reconsuming: true })]);
-  expect(await save({ ...saved, status: "completed" }, { ...saved, status: "rereading" })).toEqual([patch({ status: "completed", reconsuming: false, reconsumeCount: 2 })]);
+  // Older apps leave counting to the plugin.
+  const older: Tracking = { status: "completed", chapter: "12", volume: null, score: 7.5 };
+  expect(await save(older, { ...saved, status: "rereading" })).toEqual([patch({ status: "completed", reconsuming: false, reconsumeCount: 2 })]);
+  expect(await save({ ...saved, status: "completed", rereads: 5 }, { ...saved, status: "rereading" })).toEqual([patch({ status: "completed", reconsuming: false, reconsumeCount: 5 })]);
+  const full = { startedAt: "2026-03-08", finishedAt: "2026", note: "mine", private: true };
+  expect(await save({ ...saved, ...full })).toEqual([patch({ startedAt: "2026-03-08", notes: "mine", private: true })]);
+  expect(await save(saved, { ...saved, ...full })).toEqual([patch({ startedAt: null, finishedAt: null, notes: "", private: false })]);
   expect(await save({ ...saved, status: "reading", chapter: "99" }, saved, {}, [manga("9", { chapterCount: 60 })])).toEqual([patch({ status: "current", reconsuming: false, progress: 60 })]);
 });
 

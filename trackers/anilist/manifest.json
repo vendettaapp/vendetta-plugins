@@ -3,7 +3,7 @@
   "id": "co.anilist",
   "name": "AniList",
   "description": "Track manga, manhwa and manhua with AniList.co. Unofficial.",
-  "version": "0.4.3",
+  "version": "0.5.0",
   "minAppVersion": "0.1.0",
   "hosts": ["graphql.anilist.co"],
   "rateLimits": [{ "host": "graphql.anilist.co", "requests": 28, "perSeconds": 60 }],
@@ -17,7 +17,8 @@
   "tracking": {
     "statuses": ["reading", "rereading", "completed", "onHold", "dropped", "planned"],
     "score": { "min": 0.5, "max": 10, "step": 0.5 },
-    "volumes": true
+    "volumes": true,
+    "keeps": ["startedAt", "finishedAt", "rereads", "note", "private", "lists"], "openNotes": true
   },
   "searchPlaceholder": "Search AniList",
   "seriesAddresses": ["https://anilist.co/manga/{id}"],

@@ -3,7 +3,7 @@
   "id": "one.shikimori",
   "name": "Shikimori",
   "description": "Track manga, manhwa and manhua with Shikimori, in Russian or English. Unofficial.",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "requires": ["one.shikimori.comments"],
   "minAppVersion": "0.1.0",
   "hosts": ["shikimori.io"],
@@ -23,7 +23,8 @@
   "tracking": {
     "statuses": ["reading", "rereading", "completed", "onHold", "dropped", "planned"],
     "score": { "min": 1, "max": 10, "step": 1 },
-    "volumes": true
+    "volumes": true,
+    "keeps": ["rereads", "note"], "openNotes": true
   },
   "settings": [
     {

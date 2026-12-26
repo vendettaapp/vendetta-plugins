@@ -3,7 +3,7 @@
   "id": "com.mangaupdates",
   "name": "MangaUpdates",
   "description": "Track manga, manhwa and manhua with MangaUpdates.com. Unofficial.",
-  "version": "0.5.2",
+  "version": "0.6.0",
   "requires": ["com.mangaupdates.comments"],
   "minAppVersion": "0.1.0",
   "hosts": ["api.mangaupdates.com"],
@@ -28,7 +28,8 @@
   "tracking": {
     "statuses": ["reading", "completed", "onHold", "dropped", "planned"],
     "score": { "min": 1, "max": 10, "step": 0.5 },
-    "volumes": true
+    "volumes": true,
+    "keeps": ["lists"], "oneList": true
   },
   "searchPlaceholder": "Search MangaUpdates",
   "seriesAddresses": ["https://www.mangaupdates.com/series/{id}"],

@@ -4,14 +4,14 @@ import type { Context, SeriesForm, Tracking } from "../../sdk/vendetta";
 import { englishName, isRomanised, isVolume } from "./mapping";
 import plugin from "./plugin";
 
-const collection = { subject_id: 305429, subject_type: 1, type: 4, rate: 8, ep_status: 12, vol_status: 2, updated_at: "2026-02-01T08:00:00+08:00", private: false };
+const collection = { subject_id: 305429, subject_type: 1, type: 4, rate: 8, ep_status: 12, vol_status: 2, updated_at: "2026-02-01T08:00:00+08:00", comment: "好看", private: true };
 const subject = {
   id: 305429, type: 1, name: "葬送のフリーレン", name_cn: "葬送的芙莉莲", platform: "漫画", series: true, nsfw: false, date: "2020-08-18", eps: 0, summary: "",
   images: { common: "https://x/y.jpg", large: "https://x/z.jpg" }, meta_tags: ["日本", "漫画", "少年", "奇幻", "连载中"], tags: [],
   infobox: [{ key: "别名", value: [{ v: "葬送者芙莉莲" }, { v: "Sousou no Frieren" }, { k: "美版", v: "Frieren: Beyond Journey's End" }] }],
 };
 const slim = { id: 305429, type: 1, name: subject.name, name_cn: subject.name_cn, eps: 140, tags: [{ name: "漫画", count: 9 }] };
-const saved: Tracking = { status: "onHold", chapter: "12", volume: "2", score: 8 };
+const saved: Tracking = { status: "onHold", chapter: "12", volume: "2", score: 8, note: "好看", private: true };
 
 /** Answers by the end of the address. */
 function site(answers: Record<string, unknown>, own = {}, matureContent = false) {
@@ -68,8 +68,10 @@ test("sends only what changed", async () => {
   await save({ ...saved, volume: null, score: 9 }, saved);
   await save({ ...saved, chapter: "Extra", score: null }, saved);
   await save({ ...saved, chapter: null, status: "completed" }, saved);
+  await save({ ...saved, note: null, private: false }, saved);
   expect(calls.map((c) => [c.method, c.body])).toEqual([
     ["PATCH", { ep_status: 13 }], ["POST", { type: 1 }], ["PATCH", { vol_status: 0, rate: 9 }], ["PATCH", { rate: 0 }], ["PATCH", { type: 2, ep_status: 0 }],
+    ["PATCH", { comment: "", private: false }],
   ]);
 });
 

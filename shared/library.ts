@@ -29,3 +29,13 @@ export const whole = (n?: number | null): number | undefined => (n === undefined
 /** The site's own word for each status, from the table that is read the other way. Of two for the same, the first. */
 export const reversed = <T extends string>(statuses: Record<T, V.TrackingStatus>): Partial<Record<V.TrackingStatus, T>> =>
   Object.fromEntries(Object.entries(statuses).reverse().map(([theirs, ours]) => [ours, theirs]));
+
+/** What is kept besides the progress. As above, what is missing stays as it is on the site. */
+export type Details = Pick<V.Tracking, "startedAt" | "finishedAt" | "rereads" | "note" | "private" | "lists" | "priority">;
+const FIELDS = ["startedAt", "finishedAt", "rereads", "note", "private", "lists", "priority"] as const;
+export function details(wanted: V.Tracking, current: V.Tracking | null): Details {
+  const value = (t: V.Tracking | null, field: (typeof FIELDS)[number]) => JSON.stringify(t?.[field] || null).replace("[]", "null");
+  return Object.fromEntries(FIELDS.filter((f) => wanted[f] !== undefined && value(wanted, f) !== value(current, f)).map((f) => [f, wanted[f]]));
+}
+/** For sites that only know whole dates. Part of one, from another tracker, changes nothing. */
+export const wholeDate = (date?: string | null): string | null | undefined => (date && date.length < 10 ? undefined : date);

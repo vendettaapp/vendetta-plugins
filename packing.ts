@@ -37,6 +37,8 @@ export function check(m: any, kind: "tracker" | "comments"): string[] {
     need(list(m.tracking.statuses).length, "tracking needs at least one status");
     const s = m.tracking.score;
     need(!s || (s.step > 0 && s.max > s.min), "the scores in tracking go from min to max in steps");
+    const fields = ["startedAt", "finishedAt", "rereads", "note", "private", "lists", "priority"];
+    for (const k of list(m.tracking.keeps)) need(fields.includes(k), `tracking can't keep ${k}`);
   }
   const rows = list(m.settings).flatMap((g) => list(g.rows));
   for (const r of rows) need(r.options?.length ? r.options.some((o: any) => o.id === r.usual) : typeof r.usual === "boolean", `the setting ${r.id} has no fitting usual value`);

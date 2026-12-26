@@ -1,5 +1,5 @@
 import type * as V from "../../sdk/vendetta";
-import { changes, label, reversed, whole } from "../../shared/library";
+import { changes, details, label, reversed, whole } from "../../shared/library";
 import { isoTime } from "../../shared/time";
 import { ITEM, SITE, askSigned, isComic } from "./api";
 import { item, kind, status } from "./mapping";
@@ -10,8 +10,10 @@ const TRACKING: Record<string, V.TrackingStatus> = {
 };
 const STATUS = reversed(TRACKING);
 
-const RATE = "id status score chapters volumes";
-const tracking = (r: any): V.Tracking => ({ status: TRACKING[r.status] ?? "planned", chapter: label(r.chapters), volume: label(r.volumes), score: r.score || null });
+const RATE = "id status score chapters volumes rewatches text";
+const tracking = (r: any): V.Tracking => ({
+  status: TRACKING[r.status] ?? "planned", chapter: label(r.chapters), volume: label(r.volumes), score: r.score || null, rereads: r.rewatches || null, note: r.text || null,
+});
 
 const viewer = (user: any): any => {
   if (!user) throw new Error("Shikimori doesn't say who is signed in");
@@ -58,10 +60,17 @@ export const library = {
   async save(id, wanted, current, ctx) {
     // Left out ones keep their value. The site counts in whole chapters.
     const { status, chapter, volume, score } = changes(wanted, current);
-    const rate = { status: status && STATUS[status], chapters: whole(chapter), volumes: whole(volume), score: score === undefined ? undefined : Math.round(score ?? 0) };
+    const { rereads, note } = details(wanted, current);
+    const rate = {
+      status: status && STATUS[status], chapters: whole(chapter), volumes: whole(volume), score: score === undefined ? undefined : Math.round(score ?? 0),
+      rewatches: whole(rereads), text: note === null ? "" : note,
+    };
     const before = await own(id, ctx);
-    if (before.rate) return change("PATCH", `/${before.rate.id}`, rate, ctx);
-    return change("POST", "", { user_id: before.user, target_id: Number(id), target_type: "Manga", ...rate }, ctx);
+    if (!before.rate) return change("POST", "", { user_id: before.user, target_id: Number(id), target_type: "Manga", ...rate }, ctx);
+    const { body } = await change("PATCH", `/${before.rate.id}`, rate, ctx);
+    // The site may count on its own too when something was read again.
+    const counted = rate.rewatches === undefined || !body ? undefined : JSON.parse(body).rewatches;
+    if (counted !== undefined && counted !== rate.rewatches) await change("PATCH", `/${before.rate.id}`, { rewatches: rate.rewatches }, ctx);
   },
   async remove(id, ctx) {
     const { rate } = await own(id, ctx);

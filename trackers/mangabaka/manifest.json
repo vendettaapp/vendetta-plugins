@@ -3,7 +3,7 @@
   "id": "org.mangabaka",
   "name": "MangaBaka",
   "description": "Track manga, manhwa and manhua with MangaBaka.org",
-  "version": "0.4.4",
+  "version": "0.5.0",
   "minAppVersion": "0.1.0",
   "hosts": ["api.mangabaka.org"],
   "rateLimits": [
@@ -29,7 +29,8 @@
   "tracking": {
     "statuses": ["reading", "rereading", "completed", "onHold", "dropped", "planned"],
     "score": { "min": 5, "max": 100, "step": 5 },
-    "volumes": true
+    "volumes": true,
+    "keeps": ["startedAt", "finishedAt", "rereads", "note", "private", "lists", "priority"]
   },
   "searchPlaceholder": "Search MangaBaka",
   "seriesAddresses": ["https://mangabaka.org/{number}"],

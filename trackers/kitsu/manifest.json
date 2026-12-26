@@ -3,7 +3,7 @@
   "id": "app.kitsu",
   "name": "Kitsu",
   "description": "Track manga, manhwa and manhua with Kitsu.app. Unofficial.",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "requires": ["app.kitsu.comments"],
   "minAppVersion": "0.1.0",
   "hosts": ["kitsu.app"],
@@ -16,7 +16,8 @@
   },
   "tracking": {
     "statuses": ["reading", "rereading", "completed", "onHold", "dropped", "planned"],
-    "score": { "min": 1, "max": 10, "step": 0.5 }
+    "score": { "min": 1, "max": 10, "step": 0.5 },
+    "keeps": ["startedAt", "finishedAt", "rereads", "note", "private"], "openNotes": true
   },
   "searchPlaceholder": "Search Kitsu",
   "seriesAddresses": ["https://kitsu.app/manga/{id}", "https://kitsu.io/manga/{id}"],

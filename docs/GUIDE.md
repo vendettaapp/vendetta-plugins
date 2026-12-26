@@ -66,6 +66,16 @@ Four things help everywhere:
 - Pages for a list that someone made start with a `text` in the layout `intro`: a picture, who made it, a description and buttons. Give its series `progress`, such as `{ status: "reading", chapter: "91", total: "92" }`, to say how far that person is.
 - Give requests `canWait: true` when a list needs one for each of its rows. They leave part of your `rateLimits` free, so that other pages still open at once.
 
+## The reader's library
+
+`tracking` in the manifest says what the site keeps about a series in someone's library, and the app only asks for that. `statuses` are the ones that the site knows; `score` is its scale. Under `keeps` stands what else it has a place for: `startedAt`, `finishedAt`, `rereads`, `note`, `private`, `lists` and `priority`. `TrackingOptions` and `Tracking` in [`vendetta.d.ts`](../sdk/vendetta.d.ts) describe them.
+
+- Fill them in wherever a `tracking` is returned, in `list` and in `get`. What `get` says goes back to `save` as `current`, so that only what changed has to be sent. `details` in `shared/library.ts` finds that out.
+- `undefined` in `save` comes from an app that is older than the field: leave what the site has. Null and empty mean that the reader took it away.
+- The app fills in dates and counts how many times something was read again. If the site does so on its own as well, look at its answer, and put the number right.
+- `lists` are the names of lists that the reader made on the site. `library.lists` gives all of them. A name in `save` that the site doesn't know is a new list.
+- Leave out what the site has under another meaning. Tags that everyone sees are no lists, for example.
+
 ## The page of a series
 
 `series` fills in a form: what the site knows about the series, such as `writers`, `score`, `tags` or `related`. The app makes the page of it. It picks the components, writes the headings in the reader's language, sorts everything into tabs, and adds the buttons for the website and for sharing. Only `id` and `title` are needed, and what is missing takes no room. `SeriesForm` in [`vendetta.d.ts`](../sdk/vendetta.d.ts) lists all fields.

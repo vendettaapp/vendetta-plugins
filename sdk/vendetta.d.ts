@@ -31,6 +31,8 @@ export interface Plugin {
     /** `current` is what `get` returned just before. */
     save(id: string, tracking: Tracking, current: Tracking | null, ctx: Context): Awaitable<unknown>;
     remove(id: string, ctx: Context): Awaitable<unknown>;
+    /** The names of all lists that the reader made on the site. For trackers that keep `lists`. */
+    lists?(ctx: Context): Awaitable<string[]>;
   };
 }
 
@@ -110,12 +112,38 @@ export interface RequestOptions {
 
 export interface Account { id: string; name: string; avatar?: string }
 export type TrackingStatus = "reading" | "rereading" | "completed" | "onHold" | "dropped" | "planned";
+export type Priority = "low" | "medium" | "high";
 export interface Tracking {
   status: TrackingStatus;
   /** Label of the last chapter read, such as "12.5". */
   chapter?: string | null;
   volume?: string | null;
   score?: number | null;
+  // Fill in what is under `keeps` in the manifest's `tracking`. In `save`, null and empty stand for something that the reader
+  // took away. Undefined comes from older apps, which know nothing about it: leave it as it is.
+  /** "2026-03-18", or "2026-03" and "2026" when the site knows no more. */
+  startedAt?: string | null;
+  finishedAt?: string | null;
+  /** How many times the reader read it again. */
+  rereads?: number | null;
+  note?: string | null;
+  /** Others don't see it in the reader's library. */
+  private?: boolean;
+  /** The names of the reader's own lists that it is in. A name that the site doesn't know yet is a new list. */
+  lists?: string[];
+  priority?: Priority | null;
+}
+/** `tracking` in the manifest. */
+export interface TrackingOptions {
+  statuses: TrackingStatus[];
+  score?: { min: number; max: number; step: number };
+  volumes?: boolean;
+  /** What else the site has a place for. The app doesn't ask for anything that isn't here. */
+  keeps?: ("startedAt" | "finishedAt" | "rereads" | "note" | "private" | "lists" | "priority")[];
+  /** A series can be in one of the reader's lists at most. */
+  oneList?: boolean;
+  /** Others can read notes, which the app then says. */
+  openNotes?: boolean;
 }
 export interface LibraryEntry {
   /** `chapter` and `updatedAt` describe the newest release. */

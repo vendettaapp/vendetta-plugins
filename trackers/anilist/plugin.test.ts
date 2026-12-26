@@ -10,7 +10,8 @@ const media = {
   id: 118586, type: "MANGA", format: "MANGA", title: { english: "Frieren", romaji: "Sousou no Frieren", native: "葬送のフリーレン" }, synonyms: ["Frieren at the Funeral"],
   coverImage: { extraLarge: "https://x/y.jpg" }, countryOfOrigin: "JP", genres: ["Adventure"], isAdult: false, tags: [], status: "RELEASING", chapters: null,
 };
-const saved: Tracking = { status: "onHold", chapter: "12", volume: "2", score: 7.5 };
+const nothing = { startedAt: null, finishedAt: null, rereads: null, note: null, private: false, lists: [] };
+const saved: Tracking = { status: "onHold", chapter: "12", volume: "2", score: 7.5, ...nothing };
 
 function site(...answers: unknown[]) {
   const calls: any[] = [];
@@ -72,6 +73,31 @@ test("clearing the progress clears the volume too, and a volume without a number
   await plugin.library.save("118586", { ...saved, chapter: null, volume: null }, saved, ctx);
   await plugin.library.save("118586", { ...saved, volume: "Extra" }, saved, ctx);
   expect(calls.map((c) => c.variables)).toEqual([{ id: 118586, progress: 0, volumes: 0 }, { id: 118586 }]);
+});
+
+test("dates, notes and the reader's lists come and go", async () => {
+  const lists = [{ name: "Best", enabled: true }, { name: "Later", enabled: false }];
+  const full = { ...entry, startedAt: { year: 2026, month: 3, day: 8 }, completedAt: { year: 2026, month: 4, day: null }, repeat: 2, notes: "mine", private: true, customLists: lists };
+  const known = (await plugin.library.get("1", site({ Media: { mediaListEntry: full } }).ctx))!;
+  expect(known).toEqual({ ...saved, startedAt: "2026-03-08", finishedAt: "2026-04", rereads: 2, note: "mine", private: true, lists: ["Best"] });
+
+  const { ctx, calls } = site({ SaveMediaListEntry: { id: 7, repeat: 2 } });
+  await plugin.library.save("118586", { ...saved, startedAt: "2026-03-09", note: null }, known, ctx);
+  // From an app that doesn't know about them
+  await plugin.library.save("118586", { status: "onHold", chapter: "13", volume: "2", score: 7.5 }, known, ctx);
+  expect(calls.map((c) => c.variables)).toEqual([
+    { id: 118586, started: { year: 2026, month: 3, day: 9 }, finished: { year: null, month: null, day: null }, repeat: 0, notes: "", private: false, lists: [] },
+    { id: 118586, repeat: 0 },
+    { id: 118586, progress: 13 },
+  ]);
+});
+
+test("a list with a new name is made first", async () => {
+  const options = { Viewer: { mediaListOptions: { mangaList: { customLists: ["Best"] } } } };
+  const { ctx, calls } = site(options, { UpdateUser: { id: 5 } }, { SaveMediaListEntry: { id: 7 } });
+  await plugin.library.save("118586", { ...saved, lists: ["Best", "New"] }, saved, ctx);
+  expect(calls.slice(1).map((c) => c.variables)).toEqual([{ lists: ["Best", "New"] }, { id: 118586, lists: ["Best", "New"] }]);
+  expect(await plugin.library.lists(site(options).ctx)).toEqual(["Best"]);
 });
 
 test("filters can't become a query of their own", async () => {

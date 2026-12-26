@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import type { Tracking } from "../sdk/vendetta";
 import { args, name, names } from "./graphql";
-import { changes, reversed, whole } from "./library";
+import { changes, details, reversed, whole, wholeDate } from "./library";
 import { unlessMissing } from "./missing";
 import { scoreCounts, sum } from "./numbers";
 import { numeric, unhtml } from "./text";
@@ -24,6 +24,17 @@ test("only what changed is saved", () => {
   expect(some({ score: null })).toEqual({ score: null });
   expect(some({ chapter: undefined, volume: undefined, score: undefined }, { ...saved, chapter: null, volume: null, score: null })).toEqual({});
   expect([whole(undefined), whole(null), whole(12.5)]).toEqual([undefined, 0, 12]);
+});
+
+test("of the details too, only what changed is saved, and older apps change nothing", () => {
+  const all: Tracking = { ...saved, startedAt: "2026-03", rereads: 2, note: "mine", private: true, lists: ["Best"], priority: "high" };
+  expect(details(all, all)).toEqual({});
+  expect(details(saved, all)).toEqual({});
+  const emptied = { startedAt: null, finishedAt: null, rereads: null, note: null, private: false, lists: [], priority: null };
+  expect(details({ ...saved, ...emptied }, saved)).toEqual({});
+  expect(details({ ...saved, ...emptied }, all)).toEqual({ startedAt: null, rereads: null, note: null, private: false, lists: [], priority: null });
+  expect(details({ ...all, lists: ["Best", "Later"] }, all)).toEqual({ lists: ["Best", "Later"] });
+  expect([undefined, null, "2026", "2026-03-18"].map(wholeDate)).toEqual([undefined, null, undefined, "2026-03-18"]);
 });
 
 test("letters that are written as numbers", () => {
