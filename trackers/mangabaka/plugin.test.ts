@@ -8,7 +8,7 @@ const entry = {
   rating: 73, start_date: null, finish_date: null, created_at: "2026-01-01T00:00:00Z", updated_at: "2026-02-01T00:00:00Z",
 };
 const series = {
-  id: 1995, state: "active", type: "manga", status: "releasing", content_rating: "safe", total_chapters: 147,
+  id: 1995, state: "active", type: "manga", status: "releasing", content_rating: "safe", total_chapters: 147, authors: ["Kanehito Yamada"], artists: ["Tsukasa Abe"],
   titles: [
     { language: "ja", traits: ["native"], title: "葬送のフリーレン", is_primary: true },
     { language: "ja-Latn", traits: [], title: "Sousou no Frieren", is_primary: true },
@@ -36,7 +36,7 @@ test("library lists entries with titles in the user's language", async () => {
   expect(calls[0]).toMatchObject({ url: "/v2/my/library", query: { page: 2, type_not: "novel" } });
   expect(page.cursor).toBe("3");
   expect(page.entries[0]).toMatchObject({
-    item: { id: "1995", title: "Frieren – Nach dem Ende der Reise", country: "JP", titles: { english: "Frieren", romanized: "Sousou no Frieren", original: "葬送のフリーレン" }, cover: "https://x/w360/y.jpg", chapter: "147", facets: { Type: "Manga", Publication: "Ongoing" } },
+    item: { id: "1995", title: "Frieren – Nach dem Ende der Reise", authors: ["Kanehito Yamada", "Tsukasa Abe"], country: "JP", titles: { english: "Frieren", romanized: "Sousou no Frieren", original: "葬送のフリーレン" }, cover: "https://x/w360/y.jpg", chapter: "147", facets: { Type: "Manga", Publication: "Ongoing" } },
     tracking: saved,
     addedAt: "2026-01-01T00:00:00Z",
   });

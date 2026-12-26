@@ -17,6 +17,8 @@ export const genreNames = (m: any): string[] => (m.genres ?? []).map((g: any) =>
 export const demographicNames = (m: any): string[] => genreNames(m).filter((g) => DEMOGRAPHICS.includes(g));
 const typeLabel = (m: any) => [TYPE_NAMES[m.media_type], demographicNames(m)[0]].filter(Boolean).join(" · ") || undefined;
 
+export const personName = (person: any): string => [person.first_name, person.last_name].filter(Boolean).join(" ");
+
 const COUNTRIES: Record<string, string> = { ja: "JP", ko: "KR", zh: "CN" };
 /** The titles by language and the country, from which the app picks the title to show. */
 export const titleFields = (m: any) => ({
@@ -25,7 +27,8 @@ export const titleFields = (m: any) => ({
 });
 export const toSeriesItem = (m: any, extra: Partial<V.SeriesItem> = {}): V.SeriesItem => ({
   id: String(m.id), title: displayTitle(m), originalTitle: originalTitle(m), otherTitles: allTitles(m).filter((n) => n !== displayTitle(m)), cover: coverUrl(m), subtitle: typeLabel(m),
-  genres: genreNames(m), kind: TYPE_NAMES[m.media_type], status: PUBLICATION[m.status], score: formatScore(m), mature: isMature(m), ...titleFields(m), ...extra,
+  genres: genreNames(m), kind: TYPE_NAMES[m.media_type], status: PUBLICATION[m.status], score: formatScore(m), mature: isMature(m),
+  authors: unique<string>((m.authors ?? []).filter((a: any) => a.node).map((a: any) => personName(a.node))), ...titleFields(m), ...extra,
 });
 
 export function toDetailedItem(m: any): V.SeriesItem {

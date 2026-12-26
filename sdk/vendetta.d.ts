@@ -452,6 +452,8 @@ export interface SeriesItem {
   originalTitle?: string;
   /** Other titles for searching the library. They aren't shown. */
   otherTitles?: string[];
+  /** The writers and artists, if the site includes them in lists. They aren't shown, but the user can hide series by them. */
+  authors?: string[];
   cover?: string;
   subtitle?: string;
   description?: string;

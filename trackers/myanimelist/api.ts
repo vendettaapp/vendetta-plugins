@@ -19,7 +19,7 @@ export const PUBLICATION: Record<string, V.Publication> = {
 };
 export const DEMOGRAPHICS = ["Shounen", "Shoujo", "Seinen", "Josei", "Kids"];
 
-export const ITEM_FIELDS = "alternative_titles,media_type,status,mean,genres,nsfw,start_date";
+export const ITEM_FIELDS = "alternative_titles,media_type,status,mean,genres,nsfw,start_date,authors{first_name,last_name}";
 export const DETAIL_FIELDS = `${ITEM_FIELDS},synopsis,num_chapters,num_list_users`;
 
 export type Query = NonNullable<V.RequestOptions["query"]>;

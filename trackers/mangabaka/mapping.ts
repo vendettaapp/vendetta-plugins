@@ -41,7 +41,8 @@ export const titleFields = (s: any) => {
 };
 export const toSeriesItem = (s: any, ctx: V.Context, extra: Partial<V.SeriesItem> = {}): V.SeriesItem => ({
   id: String(s.id), title: displayTitle(s, ctx), cover: imageUrl(s.cover), subtitle: typeLabel(s), genres: genreNames(s), kind: TYPE_NAMES[s.type],
-  status: s.status in STATUS_NAMES ? s.status : undefined, score: s.rating ? String(Math.round(s.rating)) : undefined, mature: isMature(s), ...titleFields(s), ...extra,
+  status: s.status in STATUS_NAMES ? s.status : undefined, score: s.rating ? String(Math.round(s.rating)) : undefined, mature: isMature(s),
+  authors: unique<string>([...(s.authors ?? []), ...(s.artists ?? [])]), ...titleFields(s), ...extra,
 });
 /** The number of positions that a series gained within a week. */
 export function positionsGained(s: any, scope: "global" | "type"): number | undefined {

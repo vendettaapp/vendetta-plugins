@@ -63,6 +63,7 @@ If library entries have `facets`, such as `{ Type: "Manhwa" }`, the app offers t
 These fields are useful for every tracker:
 
 - `country` and `titles` of series. The user can choose English, romanised or original titles for each country, which works for all trackers that return these fields.
+- `kind`, `country`, `genres` and `authors` of series in lists. The user can hide series by them.
 - `relationKind` of series in `related`, and `votes` of series in `recommended`. The app uses them to suggest sequels and similar series.
 - `follow` on the page of an author: the id of the section with all works. The user can then follow the author and is notified about new works.
 - `mature: true` for series for adults, and for links and collections with an image of one. The user can choose to blur these covers in lists.

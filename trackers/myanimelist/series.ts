@@ -4,9 +4,9 @@ import { toRelationKind } from "../../shared/relations";
 import { unique } from "../../shared/text";
 import { DAY, HOUR } from "../../shared/time";
 import { DEMOGRAPHICS, DETAIL_FIELDS, ITEM_FIELDS, PUBLICATION, SITE, TYPE_NAMES, isAllowed, fetchJson, isComic, isMature } from "./api";
-import { LANGUAGES, coverUrl, demographicNames, genreNames, toSeriesItem, titleFields, allTitles, originalTitle, formatScore, displayTitle, yearOf } from "./mapping";
+import { personName, LANGUAGES, coverUrl, demographicNames, genreNames, toSeriesItem, titleFields, allTitles, originalTitle, formatScore, displayTitle, yearOf } from "./mapping";
 
-const SERIES_FIELDS = `${DETAIL_FIELDS},end_date,rank,popularity,num_scoring_users,num_volumes,authors{first_name,last_name},background,serialization{name},related_manga{${ITEM_FIELDS}},recommendations{${ITEM_FIELDS}}`;
+const SERIES_FIELDS = `${DETAIL_FIELDS},end_date,rank,popularity,num_scoring_users,num_volumes,background,serialization{name},related_manga{${ITEM_FIELDS}},recommendations{${ITEM_FIELDS}}`;
 
 export async function series(id: string, ctx: V.Context): Promise<V.SeriesForm> {
   const manga = await fetchJson(`/manga/${encodeURIComponent(id)}`, { fields: SERIES_FIELDS }, HOUR, ctx);
@@ -18,7 +18,7 @@ export async function series(id: string, ctx: V.Context): Promise<V.SeriesForm> 
   if (manga.popularity) stats.push({ icon: "trophy", value: `#${manga.popularity}`, label: "Most popular" });
 
   const staff: { name: string; id: number; role: string }[] = (manga.authors ?? []).filter((a: any) => a.node)
-    .map((a: any) => ({ id: a.node.id, name: [a.node.first_name, a.node.last_name].filter(Boolean).join(" "), role: a.role ?? "" }));
+    .map((a: any) => ({ id: a.node.id, name: personName(a.node), role: a.role ?? "" }));
   const toPeople = (role: RegExp): V.Person[] =>
     staff.filter((s) => role.test(s.role)).map((s) => ({ name: s.name, action: { type: "openUrl", url: `${SITE}/people/${s.id}` } }));
   const toChips = (list: (string | undefined)[]) => unique(list).map((text) => ({ text }));

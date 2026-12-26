@@ -35,11 +35,11 @@ function mockSite(responses: Record<string, any>, matureContent = false, serverC
 }
 
 test("library lists entries with all fields, without novels", async () => {
-  const { ctx, calls } = mockSite({ "/users/@me/mangalist": { data: [{ node: manga(1), list_status: listStatus }, { node: manga(2, { media_type: "light_novel" }), list_status: listStatus }], paging: { next: "x" } } });
+  const { ctx, calls } = mockSite({ "/users/@me/mangalist": { data: [{ node: manga(1, { authors: [{ node: { id: 5, first_name: "Kanehito", last_name: "Yamada" }, role: "Story" }] }), list_status: listStatus }, { node: manga(2, { media_type: "light_novel" }), list_status: listStatus }], paging: { next: "x" } } });
   const page = await plugin.library.list(null, ctx);
   expect(page.cursor).toBe("500");
   expect(page.entries).toHaveLength(1);
-  expect(page.entries[0]).toMatchObject({ item: { id: "1", title: "Frieren: Beyond Journey's End", country: "JP", titles: { english: "Frieren: Beyond Journey's End", romanized: "Sousou no Frieren", original: "葬送のフリーレン" }, facets: { Type: "Manga", Publication: "Ongoing" } }, tracking: saved });
+  expect(page.entries[0]).toMatchObject({ item: { id: "1", title: "Frieren: Beyond Journey's End", authors: ["Kanehito Yamada"], country: "JP", titles: { english: "Frieren: Beyond Journey's End", romanized: "Sousou no Frieren", original: "葬送のフリーレン" }, facets: { Type: "Manga", Publication: "Ongoing" } }, tracking: saved });
   // The site only returns notes and dates if they are requested. The library also contains mature series.
   expect(calls[0]!.query.fields).toContain("comments");
   expect(calls[0]!.query.nsfw).toBe(true);
