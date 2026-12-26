@@ -389,7 +389,7 @@ export type Component = {
       /** For `updates`: a heading for each day. */
       days?: boolean;
       /** Instead of `items`: the app fills it in from the reader's library, and hides the section while there is nothing to show. */
-      library?: "newChapters" | "history";
+      library?: "newChapters" | "history" | "leftAlone";
     }
   /** Things made of several series, each with a few covers. `list` has room for who made it and what they say. `tiles` are wide, for a handful of things to browse by. */
   | { type: "collections"; items: Collection[]; layout?: "rail" | "grid" | "list" | "tiles" }

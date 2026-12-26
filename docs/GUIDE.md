@@ -120,7 +120,7 @@ There are thirteen. Most have a `layout`, which says how the same content is lai
 | `pictures` | Covers of one series | `rail`, `grid` |
 | `header`, `buttons`, `chapters` | The top of a series, its buttons, its chapters | |
 
-`series` with `library: "newChapters"` or `"history"` is filled in by the app. Older names such as `coverRail` or `statStrip` still work, and mean the same as before.
+`series` with `library: "newChapters"`, `"history"` or `"leftAlone"` (started, but not read for some months) is filled in by the app. Older names such as `coverRail` or `statStrip` still work, and mean the same as before.
 
 Nearly all fields are optional, and what is missing takes no room. Some depend on the style: `kind`, `status` and `score` of a series become a strip on the cover in `square`, and part of the line below it elsewhere. Fill in what the site knows, and let the style choose.
 
