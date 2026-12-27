@@ -11,7 +11,7 @@ plugin, so neither the app nor a repository contains it.
    | App Name | Vendetta |
    | App Type | **other**. The type "web" needs a client secret, which an app can't keep secret |
    | App Description | A manga reader for iPhone and Android that syncs the user's MyAnimeList |
-   | App Redirect URL | `party.cleo.vendetta:/oauth/myanimelist`, exactly like this |
+   | App Redirect URL | `party.cleo.vendetta://oauth/myanimelist`, exactly like this. With only one slash, MyAnimeList puts `http://` in front, and signing in fails |
    | Homepage URL | The app's page on GitHub |
    | Commercial / Non-Commercial | Non-commercial |
    | Name / Company Name, Purpose of Use | Your name, and "hobbyist" |

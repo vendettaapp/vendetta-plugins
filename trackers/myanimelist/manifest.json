@@ -13,7 +13,7 @@
   "auth": {
     "type": "oauth2-pkce",
     "clientId": "afea2b180dba94241cf6e2497541e07a",
-    "redirectUri": "party.cleo.vendetta:/oauth/myanimelist",
+    "redirectUri": "party.cleo.vendetta://oauth/myanimelist",
     "authorizeUrl": "https://myanimelist.net/v1/oauth2/authorize",
     "tokenUrl": "https://myanimelist.net/v1/oauth2/token",
     "codeChallengeMethod": "plain",
