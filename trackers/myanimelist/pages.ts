@@ -14,14 +14,15 @@ const LISTS: Record<string, { title: string; ranking: string; optional?: boolean
   oneShots: { title: "Top One-shots", ranking: "oneshots", optional: true },
   doujinshi: { title: "Top Doujinshi", ranking: "doujin", optional: true },
 };
-const PAGE_SIZE = 50;
+/** Lists that leave out many series need larger pages. */
+const pageSize = (id: string) => (LISTS[id]!.isIncluded ? 100 : 50);
 /** The number of series in the ranking on the home page. */
 const HOME_RANKING_SIZE = 5;
 
 const openList = (id: string): V.Action => ({ type: "openPage", page: { id: "list", title: LISTS[id]!.title, params: { list: id } } });
-const fetchList = async (id: string, offset: number, limit: number, ctx: V.Context): Promise<SearchPage> => {
+const fetchList = async (id: string, offset: number, ctx: V.Context): Promise<SearchPage> => {
   const list = LISTS[id]!;
-  const { items, hasMore: more } = await fetchRanking(list.ranking, offset, limit, ctx);
+  const { items, hasMore: more } = await fetchRanking(list.ranking, offset, pageSize(id), ctx);
   return { items: items.filter(list.isIncluded ?? (() => true)), hasMore: more };
 };
 
@@ -29,7 +30,7 @@ export function page(ref: V.PageRef): V.Page {
   if (ref.id === "home") return {
     title: "MyAnimeList",
     sections: [
-      { id: "history", title: "Continue Reading", component: { type: "series", library: "history" } },
+      { id: "history", title: "Reading History", component: { type: "series", library: "history" } },
       ...Object.entries(LISTS).map(([id, l]): V.Section => ({
         id, title: l.title, optional: l.optional, placeholder: id === "rated" ? "ranking" : "rail", seeAll: openList(id),
       })),
@@ -43,12 +44,13 @@ export function page(ref: V.PageRef): V.Page {
 export async function section(ref: V.PageRef, id: string, _selected: Record<string, string>, cursor: string | null, ctx: V.Context): Promise<V.SectionContent> {
   if (id === "list") {
     const offset = Number(cursor ?? 0);
-    const { items, hasMore: more } = await fetchList(ref.params!.list!, offset, PAGE_SIZE, ctx);
-    return { component: { type: "series", layout: "grid", items: items.map((m) => toSeriesItem(m)) }, cursor: more ? String(offset + PAGE_SIZE) : null };
+    const list = ref.params!.list!;
+    const { items, hasMore: more } = await fetchList(list, offset, ctx);
+    return { component: { type: "series", layout: "grid", items: items.map((m) => toSeriesItem(m)) }, cursor: more ? String(offset + pageSize(list)) : null };
   }
   if (!(id in LISTS)) throw new Error(`MyAnimeList has no section called ${id}`);
   // A full page is fetched, because some of the series are filtered out.
-  const { items } = await fetchList(id, 0, PAGE_SIZE, ctx);
+  const { items } = await fetchList(id, 0, ctx);
   if (id === "rated") return { component: { type: "series", layout: "ranking", items: items.slice(0, HOME_RANKING_SIZE).map((m) => toSeriesItem(m)) } };
   return { component: { type: "series", items: items.slice(0, 20).map((m) => toSeriesItem(m)), ranked: id !== "ongoing" } };
 }
