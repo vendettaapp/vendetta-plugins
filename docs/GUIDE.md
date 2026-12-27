@@ -137,13 +137,13 @@ Nearly all fields are optional, and missing ones aren't drawn. Some depend on th
 | `index` | MangaUpdates, Shikimori | Dense: headings as strips, striped lists, scores on covers, no boxes |
 | `outline` | Hikka | Thin lines, tinted selections, a soft glow at the top |
 
-The app's own tabs, such as the library and the downloads, use the style too. Settings use the system's design with the colours of the theme.
+The app's own tabs, such as the library and the downloads, use the style too. Settings use the system's design with the colors of the theme.
 
 `theme.style` in the manifest sets the style of the whole tracker, and `style` that of one section. The user can choose a different style for everything or for a section, so a page must work in all of them.
 
 Text between `||` in descriptions, reviews and comments is a spoiler, which is hidden until the user taps it.
 
-Two colours of a theme are optional: `bar` is the background of the top bar on the first page of a tab, and `onBar` the text on it.
+Two colors of a theme are optional: `bar` is the background of the top bar on the first page of a tab, and `onBar` the text on it.
 
 Selectors of a section are drawn as `tabs`, `menu`, `chips` or `heading`. With `chips`, the first option means "all" and isn't shown: tapping the selected chip returns to it. With `heading`, the options replace the title, such as "Trending / Most Followed".
 

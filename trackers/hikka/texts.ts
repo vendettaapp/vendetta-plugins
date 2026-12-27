@@ -35,7 +35,7 @@ const TEXTS = {
   alternative_setting: ["Альтернативний сетинг", "Alternative setting"], universe: ["Спільна франшиза", "Same franchise"],
   // Languages and link groups, by their names in `shared/links.ts`
   "Japanese": ["Японська", "Japanese"], "Korean": ["Корейська", "Korean"], "Chinese": ["Китайська", "Chinese"], "English": ["Англійська", "English"], "Ukrainian": ["Українська", "Ukrainian"],
-  "Japanese (Romanised)": ["Японська, латинкою", "Japanese (Romanised)"], "Korean (Romanised)": ["Корейська, латинкою", "Korean (Romanised)"], "Chinese (Romanised)": ["Китайська, латинкою", "Chinese (Romanised)"],
+  "Japanese (Romanized)": ["Японська, латинкою", "Japanese (Romanized)"], "Korean (Romanized)": ["Корейська, латинкою", "Korean (Romanized)"], "Chinese (Romanized)": ["Китайська, латинкою", "Chinese (Romanized)"],
   "Other Names": ["Синоніми", "Other Names"],
   "Other Languages": ["Читання українською", "Read in Ukrainian"], "Trackers": ["Трекери", "Trackers"], "Resources": ["Ресурси", "Resources"],
   // Search

@@ -91,7 +91,7 @@ export const translator = createTranslator({
   licensor: ["Лицензировано", "Licensed by"],
   someone: ["Кто-то", "Someone"],
   names_russian: ["Русский", "Russian"],
-  names_romaji: ["Латиницей", "Romanised"],
+  names_romaji: ["Латиницей", "Romanized"],
   names_english: ["Английский", "English"],
   names_original: ["Оригинал", "Original"],
   names_other: ["Другие названия", "Other Names"],

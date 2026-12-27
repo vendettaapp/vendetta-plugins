@@ -20,11 +20,11 @@ export function namesByLanguage(names: [code: string | null | undefined, name: s
   for (const [code, name] of [...names].sort((a, b) => position(a[0]) - position(b[0]))) {
     if (!name?.trim()) continue;
     const language = code?.replace(/-(Latn|ro)$/, "");
-    const title = !code ? "Other Names" : `${languageName(language) ?? language}${language === code ? "" : " (Romanised)"}`;
+    const title = !code ? "Other Names" : `${languageName(language) ?? language}${language === code ? "" : " (Romanized)"}`;
     groups.set(title, (groups.get(title) ?? new Set()).add(name.trim()));
   }
   // Some sites list the same name as both original and romanized.
-  for (const [title, list] of groups) for (const name of groups.get(`${title} (Romanised)`) ?? []) list.delete(name);
+  for (const [title, list] of groups) for (const name of groups.get(`${title} (Romanized)`) ?? []) list.delete(name);
   return [...groups].filter(([, list]) => list.size).map(([title, list]) => ({ title, chips: [...list].map((text) => ({ text })) }));
 }
 

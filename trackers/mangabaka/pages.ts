@@ -131,7 +131,7 @@ export async function page(ref: V.PageRef, ctx: V.Context): Promise<V.Page> {
               type: "text", layout: "box", icon: "book",
               title: count ? `${formatThousands(count)} series` : TYPE_NAMES[type],
               text: {
-                manga: "Comics from Japan, read from right to left.", manhwa: "Comics from Korea, mostly in colour and read from top to bottom.",
+                manga: "Comics from Japan, read from right to left.", manhwa: "Comics from Korea, mostly in color and read from top to bottom.",
                 manhua: "Comics from China, Hong Kong and Taiwan, mostly read from top to bottom.",
               }[type] ?? "",
             },
