@@ -57,12 +57,16 @@ export const toStackCard = (s: any): V.Collection => ({
   action: { type: "openPage", page: { id: "stack", title: s.title, params: { id: String(s.id) } } },
 });
 
+/** All titles, by which the app recognizes a series that is called differently elsewhere. */
+export const allTitles = (s: any): string[] => unique<string>((s.titles ?? []).map((t: any) => t.title));
+
 export function toDetailedItem(s: any, ctx: V.Context): V.SeriesItem {
   const stats: V.Stat[] = [];
   if (s.rating) stats.push({ icon: "star", value: String(Math.round(s.rating)) });
   if (s.popularity?.global?.current) stats.push({ icon: "trophy", value: `#${s.popularity.global.current}` });
   if (s.total_chapters) stats.push({ icon: "book", value: String(s.total_chapters) });
   return toSeriesItem(s, ctx, {
+    otherTitles: allTitles(s),
     subtitle: [typeLabel(s), yearOf(s.published?.start_date), STATUS_NAMES[s.status]].filter(Boolean).join(" · "),
     description: s.description ? toExcerpt(s.description) : undefined,
     stats,

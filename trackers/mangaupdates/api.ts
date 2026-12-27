@@ -56,7 +56,7 @@ export async function searchSeries(query: Record<string, unknown>, ctx: V.Contex
     filter_types: unique([...OTHER_TYPES, ...((query.filter_types as string[]) ?? [])]),
     exclude_genre: unique([...(allowsMature(ctx) ? [] : MATURE_GENRES), ...((query.exclude_genre as string[]) ?? [])]),
   }, cacheSeconds, ctx);
-  return { list: response.results.map((r: any) => r.record).filter(isAllowed(ctx)), next: page * pageSize < response.total_hits ? String(page + 1) : null };
+  return { list: response.results.map((r: any) => ({ ...r.record, hit_title: r.hit_title })).filter(isAllowed(ctx)), next: page * pageSize < response.total_hits ? String(page + 1) : null };
 }
 export const typeQuery = (type?: string) => (type && type !== "all" ? { type: [type] } : {});
 

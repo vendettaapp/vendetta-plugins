@@ -1,11 +1,9 @@
 import type * as V from "../../sdk/vendetta";
 import { diffProgress, diffDetails, formatNumber, parseNumber, toWholeNumber } from "../../shared/library";
 import { nullIfNotFound } from "../../shared/errors";
-import { htmlToMarkdown, unique } from "../../shared/text";
 import { DAY } from "../../shared/time";
 import { API, OTHER_TYPES, PAGE_SIZE, isNovel, postJson, fetchSeries, sendJson } from "./api";
-import { withoutLanguage } from "./description";
-import { STATUSES, toSeriesItem, parsePublication, toTime } from "./mapping";
+import { STATUSES, allTitles, toSeriesItem, parsePublication, toTime } from "./mapping";
 
 /** The ids of the default lists. */
 const DEFAULT_LISTS: V.TrackingStatus[] = ["reading", "planned", "completed", "dropped", "onHold"];
@@ -65,7 +63,7 @@ export const library = {
       const status = e.status ?? e;
       return {
         item: toSeriesItem({ ...series, series_id: seriesId }, {
-          otherTitles: series.associated ? unique<string>(series.associated.map((a: any) => withoutLanguage(htmlToMarkdown(a.title)))) : undefined,
+          otherTitles: series.associated ? allTitles(series) : undefined,
           chapter: formatNumber(r.metadata?.series?.latest_chapter ?? series.latest_chapter) ?? undefined,
           status: parsePublication(series.status),
           facets: { Type: series.type, ...(series.status ? { Publication: STATUSES[parsePublication(series.status) ?? ""] ?? "Unknown" } : {}) },

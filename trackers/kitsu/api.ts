@@ -54,7 +54,7 @@ export const ITEM_QUERY: Query = {
   "fields[categories]": "title",
   "fields[manga]": "titles,canonicalTitle,posterImage,subtype,status,startDate,averageRating,ageRating,categories",
 };
-export const DETAILS_QUERY: Query = { ...ITEM_QUERY, "fields[manga]": `${ITEM_QUERY["fields[manga]"]},description,userCount,chapterCount` };
+export const DETAILS_QUERY: Query = { ...ITEM_QUERY, "fields[manga]": `${ITEM_QUERY["fields[manga]"]},abbreviatedTitles,description,userCount,chapterCount` };
 
 export const subtypeFilter = (type?: string) => (type && type !== "all" ? type : Object.keys(TYPES).join());
 export const searchSeries = (query: Query, ctx: V.Context, cacheSeconds = HOUR) =>

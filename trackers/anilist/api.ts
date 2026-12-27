@@ -39,7 +39,7 @@ export const allowsMature = (ctx: V.Context) => ctx.settings.matureContent;
 export const isAllowed = (ctx: V.Context) => (m: any) => m && m.type === "MANGA" && m.format !== "NOVEL" && (allowsMature(ctx) || !m.isAdult);
 
 export const ITEM_FIELDS = `id type format title{english romaji native} coverImage{extraLarge} countryOfOrigin genres isAdult tags{name category} status averageScore`;
-export const DETAIL_FIELDS = `${ITEM_FIELDS} description popularity chapters startDate{year}`;
+export const DETAIL_FIELDS = `${ITEM_FIELDS} synonyms description popularity chapters startDate{year}`;
 
 export type Arguments = Parameters<typeof formatArguments>[0];
 /** The `media` field of a query with the filters that every list needs. */

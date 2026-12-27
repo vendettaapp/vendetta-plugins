@@ -3,7 +3,7 @@ import { formatCompact } from "../../shared/numbers";
 import { convertSpoilerQuotes, htmlToMarkdown, unique, toExcerpt } from "../../shared/text";
 import { DAY } from "../../shared/time";
 import { DEMOGRAPHICS, PERIODS, postCached, genreNames, fetchJson, isMature } from "./api";
-import { TYPE_LANGUAGES, detectLanguage, readDescription } from "./description";
+import { TYPE_LANGUAGES, withoutLanguage, detectLanguage, readDescription } from "./description";
 
 export const coverUrl = (s: any): string | undefined => s.image?.url?.original ?? undefined;
 export const thumbnailUrl = (s: any): string | undefined => s.image?.url?.thumb ?? coverUrl(s);
@@ -38,11 +38,15 @@ export const toSeriesItem = (s: any, extra: Partial<V.SeriesItem> = {}): V.Serie
     genres: sortedGenreNames(s), kind: s.type, score: formatScore(s), mature: isMature(s), ...titleFields(s), ...extra,
   });
 
+/** The titles by which the app recognizes a series that is called differently elsewhere. A search only returns the one that matched. */
+export const allTitles = (s: any): string[] => unique<string>([s.hit_title, ...(s.associated ?? []).map((a: any) => a.title)].map((t) => withoutLanguage(htmlToMarkdown(t ?? ""))));
+
 export function toDetailedItem(s: any): V.SeriesItem {
   const stats: V.Stat[] = [];
   if (formatScore(s)) stats.push({ icon: "star", value: formatScore(s)! });
   if (readerCount(s)) stats.push({ icon: "person", value: formatCompact(readerCount(s)) });
   return toSeriesItem(s, {
+    otherTitles: allTitles(s),
     subtitle: [typeLabel(s), s.year].filter(Boolean).join(" · "),
     description: s.description ? toExcerpt(readDescription(s.description).text) : undefined,
     stats,

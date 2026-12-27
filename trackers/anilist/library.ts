@@ -1,10 +1,9 @@
 import type * as V from "../../sdk/vendetta";
 import { diffProgress, diffDetails, formatNumber, invertStatuses, toWholeNumber } from "../../shared/library";
 import { nullIfNotFound } from "../../shared/errors";
-import { unique } from "../../shared/text";
 import { toIsoTime } from "../../shared/time";
 import { TYPE_NAMES, ITEM_FIELDS, STATUSES, runQueryAsUser } from "./api";
-import { toSeriesItem } from "./mapping";
+import { allTitles, toSeriesItem } from "./mapping";
 
 const TRACKING_STATUSES: Record<string, V.TrackingStatus> = {
   CURRENT: "reading", REPEATING: "rereading", COMPLETED: "completed", PAUSED: "onHold", DROPPED: "dropped", PLANNING: "planned",
@@ -61,7 +60,7 @@ export const library = {
     return {
       entries: [...entries.values()].filter((e) => e.media && e.media.format !== "NOVEL").map((e): V.LibraryEntry => ({
         item: toSeriesItem(e.media, {
-          otherTitles: unique<string>([e.media.title.romaji, e.media.title.english, e.media.title.native, ...(e.media.synonyms ?? [])]),
+          otherTitles: allTitles(e.media),
           chapter: formatNumber(e.media.chapters) ?? undefined,
           facets: {
             Type: e.media.format === "ONE_SHOT" ? "One-shot" : TYPE_NAMES[e.media.countryOfOrigin] ?? "Other",

@@ -1,9 +1,8 @@
 import type * as V from "../../sdk/vendetta";
 import { diffProgress, diffDetails, formatNumber, invertStatuses, toWholeNumber, fullDateOnly } from "../../shared/library";
 import { nullIfNotFound } from "../../shared/errors";
-import { unique } from "../../shared/text";
 import { API, STATUS_NAMES, TYPE_NAMES } from "./api";
-import { toSeriesItem } from "./mapping";
+import { allTitles, toSeriesItem } from "./mapping";
 
 const TRACKING_STATUSES: Record<string, V.TrackingStatus> = {
   reading: "reading", rereading: "rereading", completed: "completed", paused: "onHold", dropped: "dropped", plan_to_read: "planned",
@@ -48,7 +47,7 @@ export const library = {
     return {
       entries: response.data.map(({ entry, series: s, lists }: any): V.LibraryEntry => ({
         item: toSeriesItem(s, ctx, {
-          otherTitles: unique<string>((s.titles ?? []).map((t: any) => t.title)),
+          otherTitles: allTitles(s),
           chapter: formatNumber(s.total_chapters) ?? undefined,
           facets: { Type: TYPE_NAMES[s.type] ?? "Other", Publication: STATUS_NAMES[s.status] ?? "Unknown" },
         }),

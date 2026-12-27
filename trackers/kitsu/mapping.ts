@@ -47,12 +47,16 @@ export function originalTitle(m: Resource): string | undefined {
 export const toSeriesItem = (m: Resource, extra: Partial<V.SeriesItem> = {}): V.SeriesItem => ({
   id: m.id, title: displayTitle(m), originalTitle: originalTitle(m), cover: imageUrl(m.posterImage), subtitle: typeLabel(m), genres: genreNames(m), kind: TYPES[m.subtype], status: PUBLICATION[m.status], score: formatScore(m), mature: m.ageRating === "R18", ...titleFields(m), ...extra,
 });
+/** All titles, by which the app recognizes a series that is called differently elsewhere. */
+export const allTitles = (m: Resource): string[] => unique<string>([...Object.values<string>(m.titles ?? {}), m.canonicalTitle, ...(m.abbreviatedTitles ?? [])]);
+
 export function toDetailedItem(m: Resource): V.SeriesItem {
   const stats: V.Stat[] = [];
   if (formatScore(m)) stats.push({ icon: "star", value: formatScore(m)! });
   if (m.userCount) stats.push({ icon: "person", value: formatCompact(m.userCount) });
   if (m.chapterCount) stats.push({ icon: "book", value: String(m.chapterCount) });
   return toSeriesItem(m, {
+    otherTitles: allTitles(m),
     subtitle: [typeLabel(m), yearOf(m.startDate), STATUSES[m.status]].filter(Boolean).join(" · "),
     description: m.description ? toExcerpt(m.description) : undefined,
     stats,

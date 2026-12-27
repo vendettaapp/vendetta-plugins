@@ -1,9 +1,8 @@
 import type * as V from "../../sdk/vendetta";
 import { diffProgress, diffDetails, formatNumber, toWholeNumber, fullDateOnly } from "../../shared/library";
-import { unique } from "../../shared/text";
 import { HOUR } from "../../shared/time";
 import { API, HEADERS, ITEM_QUERY, type Resource, type Query, STATUSES, TYPES, fetchResources, flattenResources } from "./api";
-import { imageUrl, toSeriesItem } from "./mapping";
+import { allTitles, imageUrl, toSeriesItem } from "./mapping";
 
 const TRACKING_STATUSES: Record<string, V.TrackingStatus> = {
   current: "reading", completed: "completed", on_hold: "onHold", dropped: "dropped", planned: "planned",
@@ -62,7 +61,7 @@ export const library = {
     return {
       entries: response.data.filter((e) => e.manga && e.manga.subtype in TYPES).map((e): V.LibraryEntry => ({
         item: toSeriesItem(e.manga, {
-          otherTitles: unique<string>([...Object.values<string>(e.manga.titles ?? {}), e.manga.canonicalTitle, ...(e.manga.abbreviatedTitles ?? [])]),
+          otherTitles: allTitles(e.manga),
           chapter: formatNumber(e.manga.chapterCount) ?? undefined,
           facets: { Type: TYPES[e.manga.subtype]!, Publication: STATUSES[e.manga.status] ?? "Unknown" },
         }),

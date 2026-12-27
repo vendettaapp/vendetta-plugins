@@ -1,7 +1,7 @@
 import type * as V from "../../sdk/vendetta";
 import { API } from "../../shared/comick";
 import { formatCompact } from "../../shared/numbers";
-import { toExcerpt } from "../../shared/text";
+import { unique, toExcerpt } from "../../shared/text";
 import { DAY } from "../../shared/time";
 import { DEMOGRAPHICS, PUBLICATION, TYPE_NAMES, STATUSES, isMature, genresOfComic } from "./api";
 
@@ -59,6 +59,9 @@ export function toSeriesItem(comic: any, extra: Partial<V.SeriesItem> = {}): V.S
   };
 }
 
+/** All titles, by which the app recognizes a series that is called differently elsewhere. */
+export const allTitles = (comic: any): string[] => unique<string>([comic.title, ...(comic.md_titles ?? []).map((t: any) => t.title)]);
+
 export function toDetailedItem(comic: any): V.SeriesItem {
   const rating = formatRating(comic);
   const stats: V.Stat[] = [];
@@ -66,6 +69,7 @@ export function toDetailedItem(comic: any): V.SeriesItem {
   if (comic.user_follow_count) stats.push({ icon: "bookmark", value: formatCompact(comic.user_follow_count) });
   if (comic.last_chapter) stats.push({ icon: "book", value: String(comic.last_chapter) });
   return toSeriesItem(comic, {
+    otherTitles: allTitles(comic),
     subtitle: [typeLabel(comic), comic.year, STATUSES[comic.status]].filter(Boolean).join(" · "),
     description: comic.desc ? toExcerpt(comic.desc) : undefined,
     stats,
