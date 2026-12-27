@@ -11,7 +11,7 @@ export const ALL_TYPES: V.Choice[] = [
   { id: "all", title: "All types" }, { id: "manga", title: "Manga" }, { id: "manhwa", title: "Manhwa" }, { id: "manhua", title: "Manhua" },
 ];
 export const STATUSES: Record<string, string> = {
-  RELEASING: "Ongoing", FINISHED: "Completed", HIATUS: "Hiatus", CANCELLED: "Cancelled", NOT_YET_RELEASED: "Upcoming",
+  RELEASING: "Ongoing", FINISHED: "Completed", HIATUS: "Hiatus", CANCELLED: "Canceled", NOT_YET_RELEASED: "Upcoming",
 };
 export const PUBLICATION: Record<string, V.Publication> = {
   RELEASING: "releasing", FINISHED: "completed", HIATUS: "hiatus", CANCELLED: "cancelled", NOT_YET_RELEASED: "upcoming",

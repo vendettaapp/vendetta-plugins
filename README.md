@@ -15,9 +15,9 @@ The plugins only use official APIs, but they are unofficial: none of these sites
 | Hikka | Yes | Written, needs testing | Yes |
 | Bangumi | Yes | Written, needs testing. Signs in with a token | |
 | Shikimori | Yes | Not yet: the app must be registered with the site | Yes |
-| MyAnimeList | Written; only works after [the app is registered with the site](trackers/myanimelist/README.md) | The same | |
+| MyAnimeList | Yes | Written, needs testing | |
 
-The app includes all of these except MyAnimeList. You only need this repository to change them or to write your own.
+The app includes all of these. You only need this repository to change them or to write your own.
 
 ## Folders
 

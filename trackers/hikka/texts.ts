@@ -51,7 +51,7 @@ const NOUNS = {
   series: [["тайтл", "тайтли", "тайтлів"], ["series", "series"]],
   ratings: [["оцінка", "оцінки", "оцінок"], ["Rating", "Ratings"]],
   readers: [["читач", "читачі", "читачів"], ["Reader", "Readers"]],
-  favourites: [["вподобання", "вподобання", "вподобань"], ["Favourite", "Favourites"]],
+  favourites: [["вподобання", "вподобання", "вподобань"], ["Favorite", "Favorites"]],
   chapters: [["розділ", "розділи", "розділів"], ["Chapter", "Chapters"]],
 } satisfies Record<string, [ukrainian: [string, string, string], english: [string, string]]>;
 
