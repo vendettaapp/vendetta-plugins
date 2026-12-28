@@ -1,0 +1,4 @@
+/** Matches categories about sex from the users of MangaUpdates, which nothing marks as such. Comick has the same categories. */
+const MATURE_CATEGORY =
+  /\bsex|\bloli|\bshota|intercourse|fellatio|blow ?job|cunnilingus|hand ?job|foot ?job|paizuri|fingering|masturbat|nakadashi|creampie|penetrat|threesome|orgy|gangbang|breast|big ass|penis|nipple|\brap(e|ed|ist)\b|\bnud(e|ity)|borderline h\b|bondage|bdsm|sadis|sado|masochis|incest|\banal\b|anilingus|\boral\b|dubious consent|prostitut|virgin|netorare|hentai|ahegao|tentacle|fetish|exhibition|voyeur|bukkake|futanari|\bmilf|\blust|pervert|groping|impregnat|position|doggy style|urinat|panchira|undergarment|lingerie|femdom|mind break|uncensored|orgasm|aphrodisiac|squirting|pubic|seduct|teens' love|\bsm\b/i;
+export const isMatureCategory = (name: string): boolean => MATURE_CATEGORY.test(name);

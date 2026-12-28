@@ -1,6 +1,7 @@
 import type * as V from "../../sdk/vendetta";
 import { API } from "../../shared/comick";
 import { nullIfNotFound } from "../../shared/errors";
+import { isMatureCategory } from "../../shared/mature";
 import { DAY } from "../../shared/time";
 
 export const DEMOGRAPHICS = ["", "Shounen", "Shoujo", "Seinen", "Josei"];
@@ -52,6 +53,9 @@ export const fetchComicSummary = (slug: string, ctx: V.Context) => ctx.memo(`pag
 /** Adult, Mature, Hentai, Erotica and Smut. Comick rates many series with these genres as "suggestive" or even "safe". */
 const MATURE_GENRE_IDS = [2, 3, 36, 46, 270];
 export const MATURE_GENRES = ["adult", "erotica", "hentai", "mature", "smut"];
+/** Whether the name of a genre or tag can be shown. Genres stay in the data of a series and in the search, or they couldn't be hidden from lists. */
+export const isNameAllowed = (ctx: V.Context) => (name: string) =>
+  allowsMature(ctx) || !(isMatureCategory(name) || MATURE_GENRES.includes(name.toLowerCase()));
 export const isMature = (comic: any): boolean =>
   ["erotica", "pornographic"].includes(comic.content_rating) ||
   (comic.genres ?? []).some((id: number) => MATURE_GENRE_IDS.includes(id)) || genresOfComic(comic).some((g) => MATURE_GENRES.includes(g.slug));

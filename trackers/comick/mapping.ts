@@ -3,7 +3,7 @@ import { API } from "../../shared/comick";
 import { formatCompact } from "../../shared/numbers";
 import { unique, toExcerpt } from "../../shared/text";
 import { DAY } from "../../shared/time";
-import { DEMOGRAPHICS, PUBLICATION, TYPE_NAMES, STATUSES, isMature, genresOfComic } from "./api";
+import { DEMOGRAPHICS, PUBLICATION, TYPE_NAMES, STATUSES, isMature, isNameAllowed, genresOfComic } from "./api";
 
 /** The 500 px wide copy that Comick serves for every cover. */
 export const thumbnailUrl = (key: string) => `https://meo.comick.pictures/${key.replace(/\.[^.]+$/, "")}-s.jpg`;
@@ -62,7 +62,7 @@ export function toSeriesItem(comic: any, extra: Partial<V.SeriesItem> = {}): V.S
 /** All titles, by which the app recognizes a series that is called differently elsewhere. */
 export const allTitles = (comic: any): string[] => unique<string>([comic.title, ...(comic.md_titles ?? []).map((t: any) => t.title)]);
 
-export function toDetailedItem(comic: any): V.SeriesItem {
+export function toDetailedItem(comic: any, ctx: V.Context): V.SeriesItem {
   const rating = formatRating(comic);
   const stats: V.Stat[] = [];
   if (rating) stats.push({ icon: "star", value: rating });
@@ -73,7 +73,7 @@ export function toDetailedItem(comic: any): V.SeriesItem {
     subtitle: [typeLabel(comic), comic.year, STATUSES[comic.status]].filter(Boolean).join(" · "),
     description: comic.desc ? toExcerpt(comic.desc) : undefined,
     stats,
-    tags: genreNamesOf(comic).slice(0, 4),
+    tags: genreNamesOf(comic).filter(isNameAllowed(ctx)).slice(0, 4),
   });
 }
 

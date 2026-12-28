@@ -3,6 +3,7 @@ import type { Tracking } from "../sdk/vendetta";
 import { formatArguments, enumValue, enumValues } from "./graphql";
 import { diffProgress, diffDetails, invertStatuses, toWholeNumber, fullDateOnly } from "./library";
 import { nullIfNotFound } from "./errors";
+import { isMatureCategory } from "./mature";
 import { scoreCounts, sum } from "./numbers";
 import { toRelationKind } from "./relations";
 import { decodeNumericEntities, htmlToMarkdown, toExcerpt } from "./text";
@@ -91,4 +92,9 @@ test("times are converted to ISO and score counts cover 1 to 10", () => {
 test("relation names of all sites are recognized", () => {
   const kinds = ["SEQUEL", "side_story", "Spin-Off", "Main story", "alternative_version", "Adapted From", "crossover", undefined].map(toRelationKind);
   expect(kinds).toEqual(["sequel", "sideStory", "spinOff", "parent", "alternative", "adaptation", "other", "other"]);
+});
+
+test("categories about sex are recognized, and orientations aren't", () => {
+  const names = ["Nudity", "Big Breasts", "Attempted Rape", "First-Time Intercourse", "Sexual Violence", "Loli", "Lolicon", "Magic", "Heterosexual", "Bisexual Character/s", "Opposites Attract", "Medical"];
+  expect(names.filter(isMatureCategory)).toEqual(["Nudity", "Big Breasts", "Attempted Rape", "First-Time Intercourse", "Sexual Violence", "Loli", "Lolicon"]);
 });

@@ -5,7 +5,7 @@ import { languageName, namesByLanguage } from "../../shared/links";
 import { formatCompact, scoreCounts } from "../../shared/numbers";
 import { toRelationKind } from "../../shared/relations";
 import { HOUR, toIsoTime } from "../../shared/time";
-import { DEMOGRAPHICS, TYPE_NAMES, PUBLICATION, isAllowed, fetchComic, isMature, genresOfComic } from "./api";
+import { DEMOGRAPHICS, TYPE_NAMES, PUBLICATION, isAllowed, fetchComic, isMature, isNameAllowed, genresOfComic } from "./api";
 import { groupPage } from "./groups";
 import { coverUrl, thumbnailUrl, toSeriesItem, loadGenreNames, titleFields, toReview, displayTitle } from "./mapping";
 import { linkRows } from "./sites";
@@ -60,10 +60,10 @@ export async function series(id: string, ctx: V.Context): Promise<V.SeriesForm> 
     list.map((p) => ({ name: p.name, action: { type: "openPage", page: { id: "person", title: p.name, params: { slug: p.slug } } } }));
   const genres: any[] = genresOfComic(comic);
   const genreChips = (group: string): V.Chip[] =>
-    genres.filter((g) => g.group?.toLowerCase() === group).map((g) => ({ text: g.name, action: openSearchIncluding("genres", g.slug) }));
+    genres.filter((g) => g.group?.toLowerCase() === group && isNameAllowed(ctx)(g.name)).map((g) => ({ text: g.name, action: openSearchIncluding("genres", g.slug) }));
 
   const tags: V.Chip[] = (comic.mu_comic_categories ?? [])
-    .filter((t: any) => t.mu_categories && t.score > 0)
+    .filter((t: any) => t.mu_categories && t.score > 0 && isNameAllowed(ctx)(t.mu_categories.title))
     .sort((a: any, b: any) => b.score - a.score)
     .map((t: any) => ({
       text: t.mu_categories.title,

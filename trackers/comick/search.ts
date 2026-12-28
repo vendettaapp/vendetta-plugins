@@ -2,7 +2,7 @@ import type * as V from "../../sdk/vendetta";
 import { API } from "../../shared/comick";
 import { readFilters, option } from "../../shared/filters";
 import { DAY, currentYear } from "../../shared/time";
-import { MATURE_GENRES, STATUSES, allowsMature, contentRatings } from "./api";
+import { MATURE_GENRES, STATUSES, allowsMature, contentRatings, isNameAllowed } from "./api";
 import { toDetailedItem, fetchGenres, loadGenreNames } from "./mapping";
 
 export async function filters(ctx: V.Context): Promise<V.Filter[]> {
@@ -34,7 +34,7 @@ export async function filters(ctx: V.Context): Promise<V.Filter[]> {
       canExclude: true,
       options: GROUPS.flatMap((name) => genres.filter((g) => groupOf(g) === name && !hiddenGenres.includes(g.slug)).map((g) => option(g.slug, g.name, name))),
     },
-    { type: "multiSelect", id: "tags", title: "Tags", canExclude: true, options: tags.map((t) => option(t.slug, t.title)) },
+    { type: "multiSelect", id: "tags", title: "Tags", canExclude: true, options: tags.filter((t) => isNameAllowed(ctx)(t.title)).map((t) => option(t.slug, t.title)) },
     {
       type: "multiSelect",
       id: "country",
@@ -113,7 +113,7 @@ export async function query(text: string, values: Record<string, V.FilterValue>,
   ]);
   const maxScore = chosen.max("score") ?? 10;
   return {
-    items: comics.filter((c) => Number(c.bayesian_rating ?? 0) <= maxScore).map((c) => toDetailedItem(c)),
+    items: comics.filter((c) => Number(c.bayesian_rating ?? 0) <= maxScore).map((c) => toDetailedItem(c, ctx)),
     cursor: comics.length === limit && page < 50 ? String(page + 1) : null,
   };
 }

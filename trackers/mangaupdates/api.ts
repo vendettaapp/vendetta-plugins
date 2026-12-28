@@ -1,5 +1,6 @@
 import type * as V from "../../sdk/vendetta";
 import { withFallback } from "../../shared/errors";
+import { isMatureCategory } from "../../shared/mature";
 import { unique } from "../../shared/text";
 import { DAY, HOUR } from "../../shared/time";
 
@@ -16,11 +17,8 @@ export const OTHER_TYPES = ["Novel", "Artbook", "Drama CD"];
 /** Genres for adults. "Mature" is missing on purpose: the site also uses it for violence and strong language. */
 export const MATURE_GENRES = ["Adult", "Hentai", "Lolicon", "Shotacon", "Smut"];
 export const DEMOGRAPHICS = ["Shounen", "Shoujo", "Seinen", "Josei"];
-/** Matches user categories about sex, which the site doesn't mark in any way. */
-const MATURE_CATEGORY =
-  /\bsex|sexual|intercourse|fellatio|blow ?job|cunnilingus|hand ?job|foot ?job|paizuri|fingering|masturbat|nakadashi|creampie|penetrat|threesome|orgy|gangbang|breast|big ass|penis|nipple|\brap(e|ed|ist)\b|\bnud(e|ity)|borderline h\b|bondage|bdsm|sadis|sado|masochis|incest|\banal\b|anilingus|\boral\b|dubious consent|prostitut|virgin|netorare|hentai|ahegao|tentacle|fetish|exhibition|voyeur|bukkake|futanari|\bmilf|\blust|pervert|groping|impregnat|position|doggy style|urinat|panchira|undergarment|lingerie|femdom|mind break|uncensored|orgasm|aphrodisiac|squirting|pubic|seduct|teens' love|\bsm\b/i;
 export const isCategoryAllowed = (ctx: V.Context) =>
-  (category: string) => (allowsMature(ctx) || !MATURE_CATEGORY.test(category)) && !/\banime\b/i.test(category);
+  (category: string) => (allowsMature(ctx) || !isMatureCategory(category)) && !/\banime\b/i.test(category);
 export const ALL_TYPES: V.Choice[] = [{ id: "all", title: "All types" }, ...Object.keys(TYPE_COUNTRIES).map((id) => ({ id, title: id }))];
 /** The app doesn't show the "all" option, because no selected chip means all. */
 export const typeChips: V.Selector = { id: "type", style: "chips", options: ALL_TYPES };

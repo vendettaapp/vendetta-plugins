@@ -82,13 +82,15 @@ test("covers are labelled with volume and language", async () => {
   ]);
 });
 
-test("previews leave out spoilers", async () => {
+test("previews leave out spoilers, and tags leave out mature ones", async () => {
   const respond = async (url: string) => {
     if (url.endsWith("/previews")) return { previews: [{ b2key: "a/0.jpg", spoiler: false }, { b2key: "a/1.jpg", spoiler: true }] };
-    return url.includes("/genre") ? [] : { comic: { hid: "x", slug: "x", md_titles: [], mu_comic_categories: [{ score: 48, mu_categories: { title: "Level System", slug: "level-system" } }] } };
+    return url.includes("/genre") ? [] : { comic: { hid: "x", slug: "x", md_titles: [], mu_comic_categories: [{ score: 48, mu_categories: { title: "Level System", slug: "level-system" } }, { score: 9, mu_categories: { title: "Nudity", slug: "nudity" } }] } };
   };
   const ctx = { locale: "en", settings: { matureContent: false, own: {} }, memo: (_: string, __: number, compute: () => unknown) => compute(), http: { json: respond, request: respond } } as unknown as Context;
   const page = await plugin.series("x", ctx) as any;
+  const pageWithMature = await plugin.series("x", { ...ctx, settings: { ...ctx.settings, matureContent: true } }) as any;
+  expect(pageWithMature.tags.map((t: any) => t.text)).toEqual(["Level System", "Nudity"]);
   expect(page.samples).toEqual([{ image: "https://meo.comick.pictures/a/0-s.jpg", full: "https://meo.comick.pictures/a/0.jpg" }]);
   expect(page.tags).toMatchObject([{ text: "Level System", count: "48" }]);
 });
