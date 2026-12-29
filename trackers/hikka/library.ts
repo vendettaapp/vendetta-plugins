@@ -2,7 +2,7 @@ import type * as V from "../../sdk/vendetta";
 import { diffProgress, diffDetails, formatNumber, toWholeNumber, fullDateOnly } from "../../shared/library";
 import { nullIfNotFound } from "../../shared/errors";
 import { toIsoTime } from "../../shared/time";
-import { API, TYPES, nextPage, postJson } from "./api";
+import { API, SITE, TYPES, nextPage, postJson } from "./api";
 import { toSeriesItem, statusName, typeName } from "./mapping";
 import { translate } from "./texts";
 
@@ -78,3 +78,11 @@ export const library = {
     await nullIfNotFound(ctx.http.request(entryUrl(id), { method: "DELETE" }));
   },
 } satisfies V.Plugin["library"];
+
+export const friends = async (id: string, ctx: V.Context): Promise<V.Friend[]> => {
+  const { list } = await ctx.http.json(`${entryUrl(id)}/following?page=1&size=50`, { canWait: true });
+  return list.filter((user: any) => user.read?.length).map((user: any): V.Friend => {
+    const { status, chapter, score } = toTracking(user.read[0]);
+    return { name: user.username ?? "", avatar: user.avatar ?? undefined, address: user.username ? `${SITE}/u/${encodeURIComponent(user.username)}` : undefined, tracking: { status, chapter, score } };
+  });
+};

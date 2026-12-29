@@ -3,7 +3,7 @@
   "id": "io.hikka",
   "name": "Hikka",
   "description": "Track manga, manhwa and manhua with Hikka.io, the Ukrainian encyclopedia. Unofficial.",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "requires": ["io.hikka.comments"],
   "minAppVersion": "0.1.0",
   "hosts": ["api.hikka.io"],
@@ -27,7 +27,7 @@
     "statuses": ["reading", "completed", "onHold", "dropped", "planned"],
     "score": { "min": 1, "max": 10, "step": 1 },
     "volumes": true,
-    "keeps": ["startedAt", "finishedAt", "rereads", "note"], "openNotes": true
+    "keeps": ["startedAt", "finishedAt", "rereads", "note"], "openNotes": true, "friends": true
   },
   "searchPlaceholder": "Пошук на Hikka",
   "seriesAddresses": ["https://hikka.io/manga/{id}"],

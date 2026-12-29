@@ -18,9 +18,11 @@ export const formatArguments = (values: Record<string, Value | undefined>): stri
   Object.entries(values).flatMap(([key, value]) => (value === undefined ? [] : [`${key}:${formatValue(value)}`])).join(",");
 
 /** Sends a query. `siteName` is used in error messages. */
-export async function sendQuery(siteName: string, url: string, query: string, variables: Record<string, unknown> | undefined, ctx: V.Context): Promise<any> {
+export async function sendQuery(
+  siteName: string, url: string, query: string, variables: Record<string, unknown> | undefined, ctx: V.Context, canWait = false,
+): Promise<any> {
   const { data, errors } = await ctx.http.json(url, {
-    method: "POST", headers: { "content-type": "application/json", accept: "application/json" }, body: JSON.stringify({ query, variables }),
+    method: "POST", headers: { "content-type": "application/json", accept: "application/json" }, body: JSON.stringify({ query, variables }), canWait,
   });
   if (!data) throw new Error(`${siteName}: ${errors?.[0]?.message ?? "no answer"}`);
   return data;

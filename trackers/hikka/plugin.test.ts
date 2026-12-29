@@ -120,3 +120,12 @@ test("reviews have opinions, and comments have votes and depths", async () => {
   const reviews = await plugin.section({ id: "home" }, "reviews", {}, null, createContext([{ ...comment, vote_score: 1, total_replies: 4, review: { recommended: "maybe", score: 7 }, preview: { slug: "x" } }], content));
   expect(reviews.component).toMatchObject({ layout: "cards", items: [{ opinion: "neutral", opinionText: "Має змішані враження", score: "7/10", upvotes: 1, replies: 4, series: { originalTitle: "Sousou no Frieren" } }] });
 });
+
+test("friends are the people whom the user follows", async () => {
+  const user = { reference: "u", username: "some reader", avatar: "https://x/a.jpg", read: [entry] };
+  const { ctx, calls } = mockSite({ pagination: { page: 1, pages: 1, total: 2 }, list: [user, { ...user, read: [] }] });
+  expect(await plugin.friends("frieren-1", ctx)).toEqual([
+    { name: "some reader", avatar: "https://x/a.jpg", address: "https://hikka.io/u/some%20reader", tracking: { status: "onHold", chapter: "12", score: 7 } },
+  ]);
+  expect(calls.map((c) => c.url)).toEqual(["/read/manga/frieren-1/following?page=1&size=50"]);
+});

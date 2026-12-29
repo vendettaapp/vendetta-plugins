@@ -180,3 +180,16 @@ test("comments have replies and images and are sorted by likes", async () => {
   expect((await comments.comments("newest/2", "2", newestFirst.ctx)).comments[0]!.author).toBe("A");
   expect([newestFirst.calls[0].variables, /sort:(\w+)/.exec(newestFirst.calls[0].query)![1]]).toEqual([{ id: 2, page: 2 }, "ID_DESC"]);
 });
+
+test("friends are the people whom the user follows, without the user", async () => {
+  const user = (id: number, name: string) => ({ id, name, avatar: { large: `https://x/${id}.png` }, siteUrl: `https://anilist.co/user/${id}` });
+  const { ctx, calls } = mockSite({ Viewer: { id: 5 }, Page: { mediaList: [
+    { status: "CURRENT", score: 8.5, progress: 40, user: user(1, "One") }, { status: "COMPLETED", score: 9, progress: 120, user: user(5, "Me") },
+    { status: "PLANNING", score: 0, progress: 0, user: { ...user(2, "Two"), avatar: null } },
+  ] } });
+  expect(await plugin.friends("118586", ctx)).toEqual([
+    { name: "One", avatar: "https://x/1.png", address: "https://anilist.co/user/1", tracking: { status: "reading", chapter: "40", score: 8.5 } },
+    { name: "Two", avatar: undefined, address: "https://anilist.co/user/2", tracking: { status: "planned", chapter: null, score: null } },
+  ]);
+  expect(calls.map((c) => [c.url, c.variables])).toEqual([["https://graphql.anilist.co/?viewer", { id: 118586 }]]);
+});

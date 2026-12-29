@@ -109,3 +109,17 @@ export const library = {
     if (entry) await runQueryAsUser(`mutation($id:Int){DeleteMediaListEntry(id:$id){deleted}}`, { id: entry.id }, ctx);
   },
 } satisfies V.Plugin["library"];
+
+/** The user's own entry is left out, because AniList may return it as well. */
+export const friends = async (id: string, ctx: V.Context): Promise<V.Friend[]> => {
+  const { Viewer, Page } = await runQueryAsUser(
+    `query($id:Int){Viewer{id} Page(perPage:50){mediaList(mediaId:$id,type:MANGA,isFollowing:true,sort:UPDATED_TIME_DESC){
+      status score(format:POINT_10_DECIMAL) progress user{id name avatar{large} siteUrl}}}}`, { id: Number(id) }, ctx, true,
+  );
+  return Page.mediaList.filter((e: any) => e.user && e.user.id !== Viewer.id).map((e: any): V.Friend => ({
+    name: e.user.name,
+    avatar: e.user.avatar?.large ?? undefined,
+    address: e.user.siteUrl ?? undefined,
+    tracking: { status: TRACKING_STATUSES[e.status] ?? "planned", chapter: formatNumber(e.progress), score: e.score || null },
+  }));
+};

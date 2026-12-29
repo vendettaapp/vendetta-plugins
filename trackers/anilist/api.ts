@@ -28,8 +28,8 @@ type Variables = Record<string, unknown>;
 
 const runQuery = (query: string, variables: Variables, ctx: V.Context): Promise<any> => sendQuery("AniList", API, query, variables, ctx);
 /** Runs a query with the user's login. The app adds the login to this address only, so all other queries stay anonymous. */
-export const runQueryAsUser = (query: string, variables: Variables, ctx: V.Context): Promise<any> =>
-  sendQuery("AniList", `${API}/?viewer`, query, variables, ctx);
+export const runQueryAsUser = (query: string, variables: Variables, ctx: V.Context, canWait = false): Promise<any> =>
+  sendQuery("AniList", `${API}/?viewer`, query, variables, ctx, canWait);
 /** Runs a query and caches the result. The app only caches GET requests, and AniList only accepts POST. */
 export const runCachedQuery = (query: string, variables: Variables, cacheSeconds: number, ctx: V.Context): Promise<any> =>
   ctx.memo(`${query} ${JSON.stringify(variables)}`, cacheSeconds, () => runQuery(query, variables, ctx));

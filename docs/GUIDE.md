@@ -80,6 +80,7 @@ These fields are useful for every tracker:
 - The app sets the dates and counts rereads. If the site also raises the count, compare the response of the site and correct the number.
 - `lists` contains the names of custom lists. `library.lists` returns all of them. `save` creates lists that don't exist yet.
 - Leave out fields that have a different meaning on the site. For example, public tags aren't lists.
+- `"friends": true` in `tracking` says that the plugin has the function `friends`. It returns the entries of the people whom the user follows for a series, in one request if possible. Signed-in users then see them on the page of the series. Older versions of the app ignore both.
 
 ## The page of a series
 

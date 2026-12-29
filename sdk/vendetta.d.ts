@@ -17,6 +17,8 @@ export interface Plugin {
   chapters?(series: string, language: string, ctx: Context): Awaitable<ChapterUploads>;
   /** Returns all covers of a series in the order in which the cover viewer shows them. */
   covers?(series: string, ctx: Context): Awaitable<Cover[]>;
+  /** Returns the entries of the people whom the user follows for a series, without the user's own. Only called with `friends` in the manifest's `tracking`. */
+  friends?(series: string, ctx: Context): Awaitable<Friend[]>;
   search: {
     filters(ctx: Context): Awaitable<Filter[]>;
     query(query: string, filters: Record<string, FilterValue>, cursor: string | null, ctx: Context): Awaitable<SearchResults>;
@@ -144,6 +146,16 @@ export interface TrackingOptions {
   oneList?: boolean;
   /** Whether other users of the site can read notes. The app shows a warning. */
   openNotes?: boolean;
+  /** Whether the plugin has `friends`. The page of a series then shows how far the people are whom the user follows. */
+  friends?: boolean;
+}
+/** The entry of someone whom the user follows. The score has the same scale as the user's own. */
+export interface Friend {
+  name: string;
+  avatar?: string;
+  /** The address of the person's page on the site. */
+  address?: string;
+  tracking: Pick<Tracking, "status" | "chapter" | "score">;
 }
 export interface LibraryEntry {
   /** The series. `chapter` and `updatedAt` are about its latest release. */
